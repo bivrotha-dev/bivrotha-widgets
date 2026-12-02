@@ -12,7 +12,10 @@ export function parseRules(src: string): Rule[] {
   const out: Rule[] = [];
   for (const line of src.split(/[\n;]/)) {
     const m = RE.exec(line);
-    if (m) out.push({ feature: m[1]!, op: m[2] as Rule["op"], value: Number(m[3]), block: m[4]! });
+    if (m) {
+      const [, feature = "", op = "", value = "", block = ""] = m;
+      out.push({ feature, op: op as Rule["op"], value: Number(value), block });
+    }
   }
   return out;
 }
