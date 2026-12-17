@@ -27,7 +27,12 @@ test("lists stated values and inferred interests, and removes on click", async (
       set,
       clear: vi.fn(async () => ({})),
     },
-    profile: async () => ({ interests: [{ node: "fashion/shoes", source: "first_party" }, { node: "travel", source: "network" }] }),
+    profile: async () => ({
+      interests: [
+        { node: "fashion/shoes", source: "first_party" },
+        { node: "travel", source: "network" },
+      ],
+    }),
   };
   const el = mount(sdk, 'delete-url="javascript:alert(1)"');
   await tick();
@@ -38,7 +43,9 @@ test("lists stated values and inferred interests, and removes on click", async (
   (el.querySelector("button") as HTMLButtonElement).click();
   await tick();
   expect(set).toHaveBeenCalledWith({ brand: null });
-  const notInterested = [...el.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Not interested in fashion"));
+  const notInterested = [...el.querySelectorAll("button")].find((b) =>
+    b.textContent?.startsWith("Not interested in fashion"),
+  );
   notInterested?.click();
   await tick();
   expect(set).toHaveBeenCalledWith({ not_interested: ["fashion/shoes"] });

@@ -15,9 +15,14 @@ export class BvPreferenceCentre extends Widget {
     const prefs = sdk.preferences;
     const [stored, doc] = await Promise.all([
       prefs.get(),
-      sdk.profile ? sdk.profile({ include: ["interests"] }).catch(() => null) : Promise.resolve(null),
+      sdk.profile
+        ? sdk.profile({ include: ["interests"] }).catch(() => null)
+        : Promise.resolve(null),
     ]);
-    const stated = (stored?.preferences ?? {}) as Record<string, { value: unknown; source: string }>;
+    const stated = (stored?.preferences ?? {}) as Record<
+      string,
+      { value: unknown; source: string }
+    >;
     const interests = ((doc?.interests ?? []) as { node: string; source: string }[]).slice(0, 10);
     const hidden = new Set(
       Array.isArray(stated.not_interested?.value) ? (stated.not_interested.value as string[]) : [],
@@ -44,7 +49,8 @@ export class BvPreferenceCentre extends Widget {
       });
       return b;
     };
-    const show = (v: unknown) => (Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v));
+    const show = (v: unknown) =>
+      Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v);
 
     const root = el("section");
     root.setAttribute("aria-label", this.getAttribute("heading") ?? "Your preferences");
@@ -65,7 +71,11 @@ export class BvPreferenceCentre extends Widget {
       root.append(el("h4", "What we inferred from your visits"));
       const inf = el("ul", undefined, "list");
       for (const i of interests.filter((x) => !hidden.has(x.node))) {
-        const li = el("li", `${i.node}${i.source === "network" ? " (from partner sites)" : ""} `, "item");
+        const li = el(
+          "li",
+          `${i.node}${i.source === "network" ? " (from partner sites)" : ""} `,
+          "item",
+        );
         li.append(
           button(`Not interested in ${i.node}`, () =>
             prefs.set({ not_interested: [...hidden, i.node] }),
