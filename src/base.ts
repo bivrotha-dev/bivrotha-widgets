@@ -2,6 +2,13 @@ export interface Sdk {
   features(patterns: string[]): Promise<Record<string, unknown>>;
   recommend(o: { slot: string; catalog: string; limit?: number }): Promise<Item[]>;
   track?(name: string, props?: Record<string, unknown>): void;
+  /** Present in the full SDK: the visitor's profile document and stated preferences. */
+  profile?(o?: { include?: string[] }): Promise<Record<string, unknown> | null>;
+  preferences?: {
+    get(): Promise<Record<string, unknown> | null>;
+    set(values: Record<string, unknown>): Promise<Record<string, unknown> | null>;
+    clear(): Promise<Record<string, unknown> | null>;
+  };
 }
 export interface Item {
   id: string;

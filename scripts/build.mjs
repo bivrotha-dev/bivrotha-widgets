@@ -8,6 +8,7 @@ await build({
     "recommended-items": "src/recommended.ts",
     "personalised-hero": "src/hero.ts",
     "content-rail": "src/rail.ts",
+    "preference-centre": "src/preferences.ts",
   },
   outdir: "dist",
   bundle: true,
