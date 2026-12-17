@@ -189,8 +189,7 @@ export class BvPreferenceCentre extends Widget {
       actions.append(" ", a);
     }
     root.append(actions);
-    if (!del && portal !== "off" && /^https:\/\//.test(portal))
-      root.append(rightsForm(portal, el));
+    if (!del && portal !== "off" && /^https:\/\//.test(portal)) root.append(rightsForm(portal, el));
     this.replaceChildren(root);
     this.style.cssText =
       "display:block;padding:var(--bv-pc-gap,1rem);border:var(--bv-pc-border,1px solid #ddd);accent-color:var(--bv-pc-accent,auto)";
