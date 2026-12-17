@@ -80,3 +80,24 @@ test("rail leaves fallback when empty", async () => {
   await tick();
   expect(el.textContent).toBe("fallback");
 });
+
+test("recommended reports shown and clicked with the recId (REC-14)", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const track = vi.fn();
+  const rec = { recId: "r1", strategy: "similar", slot: "pdp" };
+  const recommend = vi.fn(async () => [
+    { id: "1", title: "One", url: "/p/1", ...rec },
+    { id: "2", title: "Two", ...rec },
+  ]);
+  const el = mount(`<bv-recommended slot-id="pdp" item-id="sku-9"></bv-recommended>`, {
+    features: async () => ({}),
+    recommend,
+    track,
+  });
+  await tick();
+  expect(recommend).toHaveBeenCalledWith({ slot: "pdp", itemId: "sku-9", limit: 6 });
+  expect(track).toHaveBeenCalledWith("recommendation_shown", { ...rec, itemIds: ["1", "2"] });
+  el.querySelectorAll("a")[1]?.dispatchEvent(new Event("click"));
+  expect(track).toHaveBeenCalledWith("recommendation_clicked", { ...rec, itemId: "2" });
+  vi.unstubAllGlobals();
+});
