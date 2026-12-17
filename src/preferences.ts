@@ -1,14 +1,94 @@
 import { define, type Sdk, Widget } from "./base";
 
 /**
- * <bv-preference-centre delete-url="/privacy/delete" heading="What we know about you">
+ * <bv-preference-centre heading="What we know about you">
  *
  * The visitor's own view (PREF-4): what they told us (edit or remove each value), what we inferred
- * (interests, each with "not interested"), and "clear everything". With `delete-url` it links to
- * the site's access and deletion request page. Themeable with CSS custom properties
+ * (interests, each with "not interested"), "clear everything", "download a copy" (this site's
+ * profile and preferences as JSON), and a built-in access / deletion / opt-out request through the
+ * hosted rights portal (`portal` attribute, default https://bivrotha.com), confirmed by an emailed
+ * code and covering every site of the network. `delete-url` replaces that form with a link to the
+ * site's own request page; `portal="off"` hides it. Themeable with CSS custom properties
  * (--bv-pc-gap, --bv-pc-border, --bv-pc-accent) and `part` names (heading, list, item, button).
  * DOM APIs only (no innerHTML): every value is text.
  */
+const DEFAULT_PORTAL = "https://bivrotha.com";
+
+/**
+ * Access / delete / opt-out request (step 1: type and email; step 2: the emailed code), posted to
+ * the hosted rights portal's public API. Same flow as the portal page.
+ */
+export function rightsForm(
+  portal: string,
+  el: (tag: string, text?: string, part?: string) => HTMLElement,
+): HTMLElement {
+  const base = portal.replace(/\/$/, "");
+  const post = (path: string, body: unknown) =>
+    fetch(`${base}/api/v1/rights/${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const form = el("form", undefined, "rights") as HTMLFormElement;
+  form.append(el("h4", "Your privacy rights"));
+  const field = (label: string, input: HTMLElement) => {
+    const l = el("label", `${label} `);
+    l.append(input);
+    return l;
+  };
+  const type = el("select") as HTMLSelectElement;
+  type.name = "type";
+  for (const [v, t] of [
+    ["access", "Access my data"],
+    ["delete", "Delete my data"],
+    ["opt_out", "Opt out of sharing"],
+  ] as const) {
+    const o = el("option", t) as HTMLOptionElement;
+    o.value = v;
+    type.append(o);
+  }
+  const email = el("input") as HTMLInputElement;
+  email.type = "email";
+  email.name = "email";
+  email.required = true;
+  const code = el("input") as HTMLInputElement;
+  code.name = "token";
+  code.required = true;
+  const status = el("p", undefined, "status");
+  status.setAttribute("role", "status");
+  const submit = el("button", "Send request", "button") as HTMLButtonElement;
+  submit.type = "submit";
+  const step1 = [field("Request", type), field("Email", email)];
+  form.append(...step1, submit, status);
+  let caseId: string | undefined;
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    submit.disabled = true;
+    try {
+      if (!caseId) {
+        const r = await post("portal", { type: type.value, email: email.value });
+        if (!r.ok) throw new Error(String(r.status));
+        caseId = ((await r.json()) as { id: string }).id;
+        for (const f of step1) f.remove();
+        form.insertBefore(field("Code from the email", code), submit);
+        submit.textContent = "Verify";
+        status.textContent = "Check your email for a verification code.";
+      } else {
+        const r = await post("verify", { id: caseId, token: code.value });
+        status.textContent = r.ok
+          ? "Verified. Your request is being processed."
+          : "That code is not valid.";
+        if (r.ok) submit.remove();
+      }
+    } catch {
+      status.textContent = "Could not send your request. Try again later.";
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  return form;
+}
+
 export class BvPreferenceCentre extends Widget {
   protected async render(sdk: Sdk) {
     if (!sdk.preferences) throw new Error("the full SDK is required");
@@ -88,13 +168,29 @@ export class BvPreferenceCentre extends Widget {
 
     const actions = el("p");
     actions.append(button("Clear everything you told us", () => prefs.clear()));
+    actions.append(
+      " ",
+      button("Download a copy", async () => {
+        const data = { profile: await sdk.profile?.().catch(() => null), preferences: stored };
+        const a = el("a") as HTMLAnchorElement;
+        a.href = URL.createObjectURL(
+          new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+        );
+        a.download = "my-data.json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000); // revoking at once can cancel it
+      }),
+    );
     const del = this.getAttribute("delete-url");
+    const portal = this.getAttribute("portal") ?? DEFAULT_PORTAL;
     if (del && /^(https:\/\/|\/(?!\/))/.test(del)) {
       const a = el("a", "Request a copy or deletion of your data", "link") as HTMLAnchorElement;
       a.href = del;
       actions.append(" ", a);
     }
     root.append(actions);
+    if (!del && portal !== "off" && /^https:\/\//.test(portal))
+      root.append(rightsForm(portal, el));
     this.replaceChildren(root);
     this.style.cssText =
       "display:block;padding:var(--bv-pc-gap,1rem);border:var(--bv-pc-border,1px solid #ddd);accent-color:var(--bv-pc-accent,auto)";

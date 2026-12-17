@@ -56,3 +56,51 @@ test("without the full SDK it keeps the fallback content", async () => {
   await tick();
   expect(el.dataset.state).toBe("error");
 });
+
+test("built-in rights request: type and email, then the emailed code, via the portal", async () => {
+  const fetchMock = vi.fn(async (url: string) =>
+    url.endsWith("/portal")
+      ? new Response(JSON.stringify({ id: "case-1" }), { status: 202 })
+      : new Response(JSON.stringify({ ok: true })),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const sdk = {
+    features: async () => ({}),
+    recommend: async () => [],
+    preferences: { get: async () => ({}), set: vi.fn(), clear: vi.fn() },
+  };
+  const el = mount(sdk, 'portal="https://portal.example/"');
+  await tick();
+  await tick();
+  const form = el.querySelector("form") as HTMLFormElement;
+  (form.querySelector("select") as HTMLSelectElement).value = "delete";
+  (form.querySelector("input[type=email]") as HTMLInputElement).value = "a@b.example";
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+  for (let n = 0; n < 4; n++) await tick();
+  expect(fetchMock.mock.calls[0]?.[0]).toBe("https://portal.example/api/v1/rights/portal");
+  expect(JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body))).toEqual({
+    type: "delete",
+    email: "a@b.example",
+  });
+  (form.querySelector("input[name=token]") as HTMLInputElement).value = "123456";
+  form.dispatchEvent(new Event("submit", { cancelable: true }));
+  for (let n = 0; n < 4; n++) await tick();
+  expect(fetchMock.mock.calls[1]?.[0]).toBe("https://portal.example/api/v1/rights/verify");
+  expect(el.textContent).toContain("Verified");
+  vi.unstubAllGlobals();
+});
+
+test("delete-url replaces the built-in form; portal=off hides it", async () => {
+  const sdk = {
+    features: async () => ({}),
+    recommend: async () => [],
+    preferences: { get: async () => ({}), set: vi.fn(), clear: vi.fn() },
+  };
+  const a = mount(sdk, 'delete-url="/privacy"');
+  const b = mount(sdk, 'portal="off"');
+  await tick();
+  await tick();
+  expect(a.querySelector("form")).toBeNull();
+  expect(a.querySelector("a")?.getAttribute("href")).toBe("/privacy");
+  expect(b.querySelector("form")).toBeNull();
+});

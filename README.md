@@ -33,6 +33,15 @@ Rules are `feature op number => block`, separated by `;` or new lines, operators
 
 Call `sdk.recommend({ slot, catalog, limit })` and render items with `title`, `url` and `image` (only `http(s)` or same-origin URLs). Clicks emit `widget_click`. Your `recommend` must return items with those fields: wrap the edge's `POST /v1/recommend` (which returns ids and scores) and join your product data ([recommendation recipe](https://bivrotha.com/docs/recipes/recommendation-carousel)).
 
+### `<bv-preference-centre heading="What we know about you">`
+
+The visitor's own view: what they told the site (remove each value), what was inferred (with "not
+interested"), "clear everything", and "download a copy" (this site's profile and preferences as
+JSON). Below that, a built-in access / delete / opt-out request: type and email, then the code we
+email, posted to the hosted rights portal (`portal`, default `https://bivrotha.com`; the same flow
+as `https://bivrotha.com/rights`). `delete-url="/privacy/requests"` replaces the form with a link
+to your own page; `portal="off"` hides it. Needs the full SDK (`profile`, `preferences`).
+
 ## Documentation
 
 - [Personalised home page](https://bivrotha.com/docs/recipes/personalised-home-page)
