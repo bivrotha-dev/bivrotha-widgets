@@ -58,7 +58,7 @@ test("without the full SDK it keeps the fallback content", async () => {
 });
 
 test("built-in rights request: type and email, then the emailed code, via the portal", async () => {
-  const fetchMock = vi.fn(async (url: string) =>
+  const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
     url.endsWith("/portal")
       ? new Response(JSON.stringify({ id: "case-1" }), { status: 202 })
       : new Response(JSON.stringify({ ok: true })),
