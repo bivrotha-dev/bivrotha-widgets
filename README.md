@@ -10,7 +10,7 @@ Widgets read the SDK from the element's `sdk` property, else `window.bivrotha`:
 
 ```js
 import { init, features, track } from "@bivrotha/sdk";
-init({ propertyKey: "bvp_...", consent: "cookiemon" });
+init({ propertyKey: "bvp_...", consent: "MyCmp" });
 window.bivrotha = { features, track, recommend: myRecommend };
 ```
 
