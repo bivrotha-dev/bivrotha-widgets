@@ -78,7 +78,9 @@ test("built-in rights request: type and email, then the emailed code, via the po
   form.dispatchEvent(new Event("submit", { cancelable: true }));
   for (let n = 0; n < 4; n++) await tick();
   expect(fetchMock.mock.calls[0]?.[0]).toBe("https://portal.example/api/v1/rights/portal");
-  expect(JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body))).toEqual({
+  expect(
+    JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit | undefined)?.body)),
+  ).toEqual({
     type: "delete",
     email: "a@b.example",
   });
