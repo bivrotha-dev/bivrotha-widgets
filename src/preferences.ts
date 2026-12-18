@@ -8,11 +8,15 @@ import { define, type Sdk, Widget } from "./base";
  * profile and preferences as JSON), and a built-in access / deletion / opt-out request through the
  * hosted rights portal (`portal` attribute, else the deployment's `rightsPortal` from the SDK
  * remote config, else https://bivrotha.com), confirmed by an emailed
- * code and covering every site of the network. `delete-url` replaces that form with a link to the
- * site's own request page; `portal="off"` hides it. Themeable with CSS custom properties
- * (--bv-pc-gap, --bv-pc-border, --bv-pc-accent) and `part` names (heading, list, item, button).
+ * code and covering every site of the network, plus a link to the portal's hosted preference
+ * centre (`<portal>/preferences`: what every network site knows, editable per site).
+ * `delete-url` replaces that form with a link to the site's own request page; `portal="off"`
+ * hides it. Themeable with CSS custom properties (--bv-pc-gap, --bv-pc-border, --bv-pc-accent)
+ * and `part` names (heading, list, item, button, link).
  * DOM APIs only (no innerHTML): every value is text.
  */
+// The public site host serves the rights portal (/rights, /preferences, /api/v1/rights/*); the
+// same app also answers on app.bivrotha.com, the management API host.
 const DEFAULT_PORTAL = "https://bivrotha.com";
 
 /** Rights host: the `portal` attribute, else the deployment's configured origin, else the default. */
@@ -202,7 +206,12 @@ export class BvPreferenceCentre extends Widget {
       actions.append(" ", a);
     }
     root.append(actions);
-    if (!del && portal !== "off" && /^https:\/\//.test(portal)) root.append(rightsForm(portal, el));
+    if (!del && portal !== "off" && /^https:\/\//.test(portal)) {
+      const a = el("a", "See what every network site knows about you", "link") as HTMLAnchorElement;
+      a.href = `${portal.replace(/\/$/, "")}/preferences`;
+      actions.append(" ", a);
+      root.append(rightsForm(portal, el));
+    }
     this.replaceChildren(root);
     this.style.cssText =
       "display:block;padding:var(--bv-pc-gap,1rem);border:var(--bv-pc-border,1px solid #ddd);accent-color:var(--bv-pc-accent,auto)";

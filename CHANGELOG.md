@@ -8,6 +8,8 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 
 - `bv-preference-centre` posts rights requests to the deployment's rights portal (remote config
   `rightsPortal`, via the SDK's `config()`) unless the `portal` attribute is set.
+- `bv-preference-centre` links to the portal's hosted preference centre (`<portal>/preferences`),
+  which shows and edits what every network site holds, not just this site.
 
 ## [0.1.0] - 2026-12-17
 

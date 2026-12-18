@@ -72,6 +72,8 @@ test("built-in rights request: type and email, then the emailed code, via the po
   const el = mount(sdk, 'portal="https://portal.example/"');
   await tick();
   await tick();
+  const hosted = el.querySelector('a[part="link"]') as HTMLAnchorElement;
+  expect(hosted.href).toBe("https://portal.example/preferences");
   const form = el.querySelector("form") as HTMLFormElement;
   (form.querySelector("select") as HTMLSelectElement).value = "delete";
   (form.querySelector("input[type=email]") as HTMLInputElement).value = "a@b.example";
