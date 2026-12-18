@@ -17,6 +17,8 @@ export interface Sdk {
     set(values: Record<string, unknown>): Promise<Record<string, unknown> | null>;
     clear(): Promise<Record<string, unknown> | null>;
   };
+  /** Present in the full SDK: the remote config (`rightsPortal` is the deployment's rights host). */
+  config?(): { rightsPortal?: string };
 }
 export interface Item {
   id: string;

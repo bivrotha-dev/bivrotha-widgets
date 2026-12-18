@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import "../src/preferences";
+import { portalOf } from "../src/preferences";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 type El = HTMLElement & { sdk: unknown };
@@ -105,4 +105,16 @@ test("delete-url replaces the built-in form; portal=off hides it", async () => {
   expect(a.querySelector("form")).toBeNull();
   expect(a.querySelector("a")?.getAttribute("href")).toBe("/privacy");
   expect(b.querySelector("form")).toBeNull();
+});
+
+test("rights portal: attribute, else the deployment's configured origin, else the default", () => {
+  const sdk = (rightsPortal?: string) => ({
+    features: async () => ({}),
+    recommend: async () => [],
+    config: () => ({ rightsPortal }),
+  });
+  expect(portalOf("https://own.example", sdk("https://cfg.example"))).toBe("https://own.example");
+  expect(portalOf(null, sdk("https://cfg.example"))).toBe("https://cfg.example");
+  expect(portalOf(null, sdk("http://insecure.example"))).toBe("https://bivrotha.com");
+  expect(portalOf(null, sdk())).toBe("https://bivrotha.com");
 });

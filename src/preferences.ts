@@ -6,13 +6,26 @@ import { define, type Sdk, Widget } from "./base";
  * The visitor's own view (PREF-4): what they told us (edit or remove each value), what we inferred
  * (interests, each with "not interested"), "clear everything", "download a copy" (this site's
  * profile and preferences as JSON), and a built-in access / deletion / opt-out request through the
- * hosted rights portal (`portal` attribute, default https://bivrotha.com), confirmed by an emailed
+ * hosted rights portal (`portal` attribute, else the deployment's `rightsPortal` from the SDK
+ * remote config, else https://bivrotha.com), confirmed by an emailed
  * code and covering every site of the network. `delete-url` replaces that form with a link to the
  * site's own request page; `portal="off"` hides it. Themeable with CSS custom properties
  * (--bv-pc-gap, --bv-pc-border, --bv-pc-accent) and `part` names (heading, list, item, button).
  * DOM APIs only (no innerHTML): every value is text.
  */
 const DEFAULT_PORTAL = "https://bivrotha.com";
+
+/** Rights host: the `portal` attribute, else the deployment's configured origin, else the default. */
+export function portalOf(attr: string | null, sdk: Sdk): string {
+  if (attr) return attr;
+  let cfg: string | undefined;
+  try {
+    cfg = sdk.config?.().rightsPortal;
+  } catch {
+    // config() before init: fall back to the default host
+  }
+  return cfg && /^https:\/\//.test(cfg) ? cfg : DEFAULT_PORTAL;
+}
 
 /**
  * Access / delete / opt-out request (step 1: type and email; step 2: the emailed code), posted to
@@ -182,7 +195,7 @@ export class BvPreferenceCentre extends Widget {
       }),
     );
     const del = this.getAttribute("delete-url");
-    const portal = this.getAttribute("portal") ?? DEFAULT_PORTAL;
+    const portal = portalOf(this.getAttribute("portal"), sdk);
     if (del && /^(https:\/\/|\/(?!\/))/.test(del)) {
       const a = el("a", "Request a copy or deletion of your data", "link") as HTMLAnchorElement;
       a.href = del;
