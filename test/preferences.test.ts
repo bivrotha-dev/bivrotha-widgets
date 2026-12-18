@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { portalOf } from "../src/preferences";
+import { portalOf, portalServes } from "../src/preferences";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 type El = HTMLElement & { sdk: unknown };
@@ -58,10 +58,12 @@ test("without the full SDK it keeps the fallback content", async () => {
 });
 
 test("built-in rights request: type and email, then the emailed code, via the portal", async () => {
-  const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
-    url.endsWith("/portal")
-      ? new Response(JSON.stringify({ id: "case-1" }), { status: 202 })
-      : new Response(JSON.stringify({ ok: true })),
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
+    url.endsWith("/portal") && !init
+      ? new Response(JSON.stringify({ service: "bivrotha-rights", api: 1 }))
+      : url.endsWith("/portal")
+        ? new Response(JSON.stringify({ id: "case-1" }), { status: 202 })
+        : new Response(JSON.stringify({ ok: true })),
   );
   vi.stubGlobal("fetch", fetchMock);
   const sdk = {
@@ -70,8 +72,8 @@ test("built-in rights request: type and email, then the emailed code, via the po
     preferences: { get: async () => ({}), set: vi.fn(), clear: vi.fn() },
   };
   const el = mount(sdk, 'portal="https://portal.example/"');
-  await tick();
-  await tick();
+  for (let n = 0; n < 4; n++) await tick();
+  expect(el.dataset.portal).toBe("ready");
   const hosted = el.querySelector('a[part="link"]') as HTMLAnchorElement;
   expect(hosted.href).toBe("https://portal.example/preferences");
   const form = el.querySelector("form") as HTMLFormElement;
@@ -79,9 +81,9 @@ test("built-in rights request: type and email, then the emailed code, via the po
   (form.querySelector("input[type=email]") as HTMLInputElement).value = "a@b.example";
   form.dispatchEvent(new Event("submit", { cancelable: true }));
   for (let n = 0; n < 4; n++) await tick();
-  expect(fetchMock.mock.calls[0]?.[0]).toBe("https://portal.example/api/v1/rights/portal");
+  expect(fetchMock.mock.calls[1]?.[0]).toBe("https://portal.example/api/v1/rights/portal");
   expect(
-    JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit | undefined)?.body)),
+    JSON.parse(String((fetchMock.mock.calls[1]?.[1] as RequestInit | undefined)?.body)),
   ).toEqual({
     type: "delete",
     email: "a@b.example",
@@ -89,7 +91,7 @@ test("built-in rights request: type and email, then the emailed code, via the po
   (form.querySelector("input[name=token]") as HTMLInputElement).value = "123456";
   form.dispatchEvent(new Event("submit", { cancelable: true }));
   for (let n = 0; n < 4; n++) await tick();
-  expect(fetchMock.mock.calls[1]?.[0]).toBe("https://portal.example/api/v1/rights/verify");
+  expect(fetchMock.mock.calls[2]?.[0]).toBe("https://portal.example/api/v1/rights/verify");
   expect(el.textContent).toContain("Verified");
   vi.unstubAllGlobals();
 });
@@ -119,4 +121,17 @@ test("rights portal: attribute, else the deployment's configured origin, else th
   expect(portalOf(null, sdk("https://cfg.example"))).toBe("https://cfg.example");
   expect(portalOf(null, sdk("http://insecure.example"))).toBe("https://bivrotha.com");
   expect(portalOf(null, sdk())).toBe("https://bivrotha.com");
+});
+
+test("a portal host that does not serve the rights API is never offered", async () => {
+  const html = vi.fn(async () => new Response("<html>"));
+  expect(await portalServes("https://not-rights.example", html as typeof fetch)).toBe(false);
+  const down = vi.fn(async () => {
+    throw new Error("offline");
+  });
+  expect(await portalServes("https://down.example", down as typeof fetch)).toBe(false);
+  const ok = vi.fn(async () => new Response(JSON.stringify({ service: "bivrotha-rights" })));
+  expect(await portalServes("https://ok.example/", ok as typeof fetch)).toBe(true);
+  await portalServes("https://ok.example", ok as typeof fetch);
+  expect(ok).toHaveBeenCalledTimes(1);
 });

@@ -11,7 +11,9 @@ import { define, type Sdk, Widget } from "./base";
  * code and covering every site of the network, plus a link to the portal's hosted preference
  * centre (`<portal>/preferences`: what every network site knows, editable per site).
  * `delete-url` replaces that form with a link to the site's own request page; `portal="off"`
- * hides it. Themeable with CSS custom properties (--bv-pc-gap, --bv-pc-border, --bv-pc-accent)
+ * hides it. The portal link and form appear only once the host answers the rights probe
+ * (`data-portal="ready"`; `"unavailable"` when it does not). Themeable with CSS custom
+ * properties (--bv-pc-gap, --bv-pc-border, --bv-pc-accent)
  * and `part` names (heading, list, item, button, link).
  * DOM APIs only (no innerHTML): every value is text.
  */
@@ -30,6 +32,26 @@ export function portalOf(attr: string | null, sdk: Sdk): string {
   }
   return cfg && /^https:\/\//.test(cfg) ? cfg : DEFAULT_PORTAL;
 }
+
+const probes = new Map<string, Promise<boolean>>();
+
+/**
+ * True when `portal` serves the rights API (GET /api/v1/rights/portal answers with the
+ * "bivrotha-rights" marker). Checked once per page per host, so a deployment whose rightsPortal
+ * (or the built-in default) does not serve it never shows a form that cannot work.
+ */
+export function portalServes(portal: string, f: typeof fetch = fetch): Promise<boolean> {
+  const base = portal.replace(/\/$/, "");
+  let p = probes.get(base);
+  if (!p) {
+    p = f(`${base}/api/v1/rights/portal`)
+      .then(async (r) => r.ok && ((await r.json()) as { service?: string }).service === RIGHTS)
+      .catch(() => false);
+    probes.set(base, p);
+  }
+  return p;
+}
+const RIGHTS = "bivrotha-rights";
 
 /**
  * Access / delete / opt-out request (step 1: type and email; step 2: the emailed code), posted to
@@ -207,10 +229,15 @@ export class BvPreferenceCentre extends Widget {
     }
     root.append(actions);
     if (!del && portal !== "off" && /^https:\/\//.test(portal)) {
-      const a = el("a", "See what every network site knows about you", "link") as HTMLAnchorElement;
-      a.href = `${portal.replace(/\/$/, "")}/preferences`;
-      actions.append(" ", a);
-      root.append(rightsForm(portal, el));
+      void portalServes(portal).then((ok) => {
+        this.dataset.portal = ok ? "ready" : "unavailable";
+        if (!ok) return;
+        const text = "See what every network site knows about you";
+        const a = el("a", text, "link") as HTMLAnchorElement;
+        a.href = `${portal.replace(/\/$/, "")}/preferences`;
+        actions.append(" ", a);
+        root.append(rightsForm(portal, el));
+      });
     }
     this.replaceChildren(root);
     this.style.cssText =
