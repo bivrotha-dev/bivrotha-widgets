@@ -115,7 +115,7 @@ test("rights portal: attribute, else the deployment's configured origin, else th
   const sdk = (rightsPortal?: string) => ({
     features: async () => ({}),
     recommend: async () => [],
-    config: () => ({ rightsPortal }),
+    config: () => (rightsPortal ? { rightsPortal } : {}),
   });
   expect(portalOf("https://own.example", sdk("https://cfg.example"))).toBe("https://own.example");
   expect(portalOf(null, sdk("https://cfg.example"))).toBe("https://cfg.example");
