@@ -1,3 +1,5 @@
+import { renderTemplate } from "@bivrotha/sdk/template";
+
 /** The recommend body the widgets send (the full body is in docs/recommendations.md). */
 export interface RecommendOpts {
   slot?: string;
@@ -5,10 +7,12 @@ export interface RecommendOpts {
   strategy?: string;
   itemId?: string;
   limit?: number;
+  /** Catalog fields to return (the `fields` attribute), so a card template can show them. */
+  fields?: string[];
 }
 export interface Sdk {
   features(patterns: string[]): Promise<Record<string, unknown>>;
-  recommend(o: RecommendOpts): Promise<Item[]>;
+  recommend(o: RecommendOpts): Promise<Recs>;
   track?(name: string, props?: Record<string, unknown>): void;
   /** Present in the full SDK: the visitor's profile document and stated preferences. */
   profile?(o?: { include?: string[] }): Promise<Record<string, unknown> | null>;
@@ -20,6 +24,19 @@ export interface Sdk {
   /** Present in the full SDK: the remote config (`rightsPortal` is the deployment's rights host). */
   config?(): { rightsPortal?: string };
 }
+/**
+ * What `recommend()` returns: the items, which in the browser SDK also carry the response
+ * (`recs.recId`, `recs.personalized`...). Older SDKs return a plain array; each item repeats
+ * recId, strategy, slot and variant, which is what the widgets fall back to.
+ */
+export type Recs = Item[] & {
+  recId?: string | undefined;
+  strategy?: string | undefined;
+  slot?: string | undefined;
+  variant?: string | undefined;
+  personalized?: boolean | undefined;
+  fallback?: string | undefined;
+};
 export interface Item {
   id: string;
   title?: string;
@@ -29,10 +46,12 @@ export interface Item {
   strategy?: string;
   slot?: string;
   variant?: string;
+  reason?: { text?: string } | string;
+  attributes?: Record<string, unknown>;
   [k: string]: unknown;
 }
 
-/** Reads slot-id, catalog, strategy, item-id and limit attributes into a recommend body. */
+/** Reads slot-id, catalog, strategy, item-id, limit and fields attributes into a recommend body. */
 export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
   const o: RecommendOpts = { limit: Number(el.getAttribute("limit")) || limit };
   const attrs = { slot: "slot-id", catalog: "catalog", strategy: "strategy", itemId: "item-id" };
@@ -40,31 +59,52 @@ export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
     const v = el.getAttribute(a);
     if (v) o[k] = v;
   }
+  const fields = (el.getAttribute("fields") ?? "")
+    .split(",")
+    .map((f) => f.trim())
+    .filter(Boolean);
+  if (fields.length) o.fields = fields;
   return o;
 }
 
 /** recId, slot, strategy and variant: the fields every recommendation_* event carries (REC-8). */
-const feedback = (items: Item[], slot: string | undefined) => {
+export interface Feedback {
+  recId: string | undefined;
+  slot: string | undefined;
+  strategy: string | undefined;
+  variant: string | undefined;
+}
+export const feedback = (items: Recs, slot: string | undefined): Feedback => {
   const first = items[0];
   return {
-    recId: first?.recId,
-    slot: first?.slot ?? slot,
-    strategy: first?.strategy,
-    variant: first?.variant,
+    recId: items.recId ?? first?.recId,
+    slot: items.slot ?? first?.slot ?? slot,
+    strategy: items.strategy ?? first?.strategy,
+    variant: items.variant ?? first?.variant,
   };
 };
 
 /**
  * Reports `recommendation_shown` once, when the list is at least half visible (immediately where
- * IntersectionObserver is missing).
+ * IntersectionObserver is missing). `onSent` runs after the event is sent. Returns a function that
+ * cancels a report still waiting for the list to become visible.
  */
-export function reportShown(host: HTMLElement, items: Item[], sdk: Sdk, slot?: string) {
-  if (!sdk.track || !items.length) return;
+export function reportShown(
+  host: HTMLElement,
+  items: Recs,
+  sdk: Sdk,
+  slot?: string,
+  onSent?: () => void,
+): () => void {
+  if (!sdk.track || !items.length) return () => {};
   const itemIds = items.map((i) => i.id);
-  const send = () => sdk.track?.("recommendation_shown", { ...feedback(items, slot), itemIds });
+  const send = () => {
+    sdk.track?.("recommendation_shown", { ...feedback(items, slot), itemIds });
+    onSent?.();
+  };
   if (typeof IntersectionObserver === "undefined") {
     send();
-    return;
+    return () => {};
   }
   const io = new IntersectionObserver(
     (entries) => {
@@ -75,19 +115,72 @@ export function reportShown(host: HTMLElement, items: Item[], sdk: Sdk, slot?: s
     { threshold: 0.5 },
   );
   io.observe(host);
+  return () => io.disconnect();
 }
 
-/** The SDK is injected via the `sdk` property, else read from `window.bivrotha`. */
+type Global = { bivrotha?: Sdk };
+
+/**
+ * Base of every element. The SDK is injected via the `sdk` property, else read from
+ * `window.bivrotha`. `data-state` is loading | ready | empty | error; the server-rendered children
+ * stay when there is no SDK, no result or an error. Subclasses with `observedAttributes` re-render
+ * when one changes; `refresh()` re-renders on demand.
+ */
 export abstract class Widget extends HTMLElement {
   sdk?: Sdk;
+  /** Counts renders: a render that finds it changed after an await was superseded and must stop. */
+  protected seq = 0;
+  private live = false;
+  private original?: Node[];
+  private painted = false;
   protected abstract render(sdk: Sdk): Promise<void>;
+
   connectedCallback() {
-    const sdk = this.sdk ?? (globalThis as { bivrotha?: Sdk }).bivrotha;
+    this.live = true;
+    this.original ??= [...this.childNodes];
+    void this.load();
+  }
+  disconnectedCallback() {
+    this.live = false;
+  }
+  attributeChangedCallback(_name: string, before: string | null, after: string | null) {
+    if (this.live && before !== after) void this.load();
+  }
+  /** Fetches and renders again (after the page changed what the element should show). */
+  refresh(): Promise<void> {
+    return this.load();
+  }
+
+  /** Dispatches a bubbling, composed DOM event from the element. */
+  protected emit<T>(name: string, detail: T, cancelable = false): CustomEvent<T> {
+    const e = new CustomEvent(name, { detail, bubbles: true, composed: true, cancelable });
+    this.dispatchEvent(e);
+    return e;
+  }
+  /** Marks the children as replaced, so empty and error put the server-rendered ones back. */
+  protected markPainted() {
+    this.painted = true;
+  }
+  protected restore() {
+    if (this.painted && this.original) this.replaceChildren(...this.original);
+    this.painted = false;
+  }
+
+  private async load() {
+    const sdk = this.sdk ?? (globalThis as Global).bivrotha;
     if (!sdk) return;
-    // Failure (no consent, network) leaves the server-rendered fallback content untouched.
-    this.render(sdk).catch(() => {
+    const n = ++this.seq;
+    this.dataset.state = "loading";
+    try {
+      await this.render(sdk);
+      if (n === this.seq && this.dataset.state === "loading") this.dataset.state = "ready";
+    } catch (error) {
+      if (n !== this.seq) return;
+      // Failure (no consent, network) leaves the server-rendered fallback content in place.
+      this.restore();
       this.dataset.state = "error";
-    });
+      this.emit("bv:error", { error });
+    }
   }
 }
 
@@ -95,32 +188,156 @@ const SAFE = /^(https?:\/\/|\/(?!\/))/i;
 export const safeUrl = (u: unknown): string | undefined =>
   typeof u === "string" && SAFE.test(u) ? u : undefined;
 
-/** Builds a list of item cards with DOM APIs only (no innerHTML). */
-export function renderItems(host: HTMLElement, items: Item[], sdk: Sdk, slot?: string) {
+/** The item as a card template sees it: `reason` is its text, `attributes.<name>` is `attr_<name>`. */
+export function cardFields(it: Item): Record<string, unknown> {
+  const { attributes, reason, ...rest } = it;
+  const out: Record<string, unknown> = { ...rest };
+  if (reason !== undefined) out.reason = typeof reason === "string" ? reason : reason.text;
+  if (attributes && typeof attributes === "object")
+    for (const [k, v] of Object.entries(attributes)) out[`attr_${k}`] = v;
+  return out;
+}
+
+/** Builds the built-in card list with DOM APIs only (no innerHTML). */
+function builtInCards(items: Item[]): HTMLUListElement {
   const ul = document.createElement("ul");
+  ul.className = "bv-list";
   for (const it of items) {
     const li = document.createElement("li");
+    li.className = "bv-item";
+    li.setAttribute("data-bv-item", it.id);
     const a = document.createElement("a");
+    a.className = "bv-link";
     const href = safeUrl(it.url);
     if (href) a.href = href;
     const img = safeUrl(it.image);
     if (img) {
       const i = document.createElement("img");
+      i.className = "bv-image";
       i.src = img;
       i.alt = "";
       i.loading = "lazy";
       a.append(i);
     }
     const t = document.createElement("span");
+    t.className = "bv-title";
     t.textContent = String(it.title ?? it.id);
     a.append(t);
-    a.addEventListener("click", () =>
-      sdk.track?.("recommendation_clicked", { ...feedback(items, slot), itemId: it.id }),
-    );
     li.append(a);
     ul.append(li);
   }
-  host.replaceChildren(ul);
+  return ul;
+}
+
+/**
+ * Writes the items into the host: once per item from the site's `<template data-card>` when it has
+ * one (`{field}` in attributes, `[data-bv-field]` text, URLs scheme-checked, `on*` removed), else
+ * the built-in list.
+ */
+export function renderItems(host: HTMLElement, items: Item[], card?: HTMLTemplateElement) {
+  host.replaceChildren(card ? renderTemplate(card, items.map(cardFields)) : builtInCards(items));
+  styleOnce();
+}
+
+/** The host's direct child `<template data-card>`, if any. */
+export const cardTemplate = (host: HTMLElement) =>
+  [...host.children].find((c) => c.tagName === "TEMPLATE" && c.hasAttribute("data-card")) as
+    | HTMLTemplateElement
+    | undefined;
+
+// Zero-specificity rules (:where) so the page's own CSS always wins; the custom properties are the
+// documented contract. Skipped where constructable stylesheets are missing: the list is then plain.
+const CSS = `:where(bv-recommended,bv-rail) .bv-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--bv-gap,12px)}
+:where(bv-recommended) .bv-list{grid-template-columns:repeat(var(--bv-columns,auto-fill),minmax(min(var(--bv-card-width,160px),100%),1fr))}
+:where(bv-rail) .bv-list{grid-auto-flow:column;grid-auto-columns:var(--bv-card-width,160px)}
+:where(bv-recommended,bv-rail) .bv-link{display:block;color:inherit;text-decoration:none}
+:where(bv-recommended,bv-rail) .bv-image{display:block;width:100%;aspect-ratio:var(--bv-image-ratio,1/1);object-fit:cover}`;
+let sheet: CSSStyleSheet | undefined;
+function styleOnce() {
+  try {
+    if (!sheet) {
+      sheet = new CSSStyleSheet();
+      sheet.replaceSync(CSS);
+    }
+    if (!document.adoptedStyleSheets.includes(sheet))
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  } catch {
+    // no constructable stylesheets: the built-in list stays unstyled
+  }
+}
+
+/**
+ * The shared part of bv-recommended and bv-rail: fetch, render, report. Click detection is on the
+ * nearest `[data-bv-item]` (the card root the widget marks), so a template's own link counts and an
+ * element inside the card with `data-bv-ignore` (a save button) does not.
+ */
+export abstract class RecommendWidget extends Widget {
+  static observedAttributes = ["slot-id", "catalog", "strategy", "item-id", "limit", "fields"];
+  protected abstract readonly defaultLimit: number;
+  private card?: HTMLTemplateElement;
+  private items: Item[] = [];
+  private meta: Feedback = {
+    recId: undefined,
+    slot: undefined,
+    strategy: undefined,
+    variant: undefined,
+  };
+  private stopShown?: () => void;
+
+  constructor() {
+    super();
+    this.addEventListener("click", (e) => this.clicked(e));
+  }
+  connectedCallback() {
+    this.card ??= cardTemplate(this); // before the first render replaces the children
+    super.connectedCallback();
+  }
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.stopShown?.();
+  }
+  /** Runs after the cards are written (the rail adds its heading). */
+  protected decorate() {}
+
+  protected async render(sdk: Sdk) {
+    const n = this.seq;
+    const req = requestOf(this, this.defaultLimit);
+    const recs = await sdk.recommend(req);
+    if (n !== this.seq) return; // a newer render took over
+    this.stopShown?.();
+    this.items = [...recs];
+    this.meta = feedback(recs, req.slot);
+    if (!recs.length) {
+      this.restore();
+      this.dataset.state = "empty";
+      this.emit("bv:empty", { slot: this.meta.slot, fallback: recs.fallback });
+      return;
+    }
+    renderItems(this, this.items, this.card);
+    this.markPainted();
+    this.decorate();
+    this.dataset.state = "ready";
+    const detail = { items: this.items, ...this.meta, personalized: recs.personalized };
+    this.emit("bv:rendered", detail);
+    this.stopShown = reportShown(this, recs, sdk, req.slot, () => this.emit("bv:shown", detail));
+  }
+
+  private clicked(e: Event) {
+    const target = e.target as Element | null;
+    const card = target?.closest?.("[data-bv-item]");
+    if (!card || !this.contains(card)) return;
+    const skip = target?.closest?.("[data-bv-ignore]");
+    if (skip && card.contains(skip)) return;
+    const id = card.getAttribute("data-bv-item");
+    const item = this.items.find((i) => i.id === id);
+    if (!item) return;
+    (this.sdk ?? (globalThis as Global).bivrotha)?.track?.("recommendation_clicked", {
+      ...this.meta,
+      itemId: id,
+    });
+    const ev = this.emit("bv:click", { item, originalEvent: e }, true);
+    if (ev.defaultPrevented) e.preventDefault();
+  }
 }
 
 export const define = (name: string, ctor: CustomElementConstructor) => {

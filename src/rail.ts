@@ -1,13 +1,11 @@
-import { define, renderItems, reportShown, requestOf, type Sdk, Widget } from "./base";
+import { define, RecommendWidget } from "./base";
 
 /** <bv-rail slot-id="article-end" catalog="articles" heading="Read next"> */
-export class BvRail extends Widget {
-  protected async render(sdk: Sdk) {
-    const req = requestOf(this, 8);
-    const items = await sdk.recommend(req);
-    if (!items.length) return;
-    renderItems(this, items, sdk, req.slot);
-    reportShown(this, items, sdk, req.slot);
+export class BvRail extends RecommendWidget {
+  static observedAttributes = [...RecommendWidget.observedAttributes, "heading"];
+  protected readonly defaultLimit = 8;
+
+  protected decorate() {
     const h = this.getAttribute("heading");
     if (h) {
       const el = document.createElement("h3");

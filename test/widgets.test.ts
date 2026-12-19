@@ -97,7 +97,202 @@ test("recommended reports shown and clicked with the recId (REC-14)", async () =
   await tick();
   expect(recommend).toHaveBeenCalledWith({ slot: "pdp", itemId: "sku-9", limit: 6 });
   expect(track).toHaveBeenCalledWith("recommendation_shown", { ...rec, itemIds: ["1", "2"] });
-  el.querySelectorAll("a")[1]?.dispatchEvent(new Event("click"));
+  el.querySelectorAll("a")[1]?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   expect(track).toHaveBeenCalledWith("recommendation_clicked", { ...rec, itemId: "2" });
+  vi.unstubAllGlobals();
+});
+
+// ---- RC-90: card template, fields, DOM events, attribute changes ----
+
+const rec = { recId: "r1", strategy: "similar", slot: "home", variant: "b" };
+const cards = () => [
+  {
+    id: "1",
+    title: "One",
+    url: "/p/1",
+    price: 10,
+    reason: { code: "x", text: "Because you looked" },
+    attributes: { condition: "used" },
+    ...rec,
+  },
+  { id: "2", title: "<i>Two</i>", url: "javascript:alert(1)", price: 20, ...rec },
+];
+const cardHtml = `<template data-card><a href="{url}" onclick="x()"><span data-bv-field="title"></span><b data-bv-field="price"></b><em data-bv-field="attr_condition"></em><i data-bv-field="reason"></i><button data-bv-ignore>Save</button></a></template><p>fallback</p>`;
+
+test("a template data-card renders each item and strips on* and javascript: URLs", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const el = mount(`<bv-recommended slot-id="home">${cardHtml}</bv-recommended>`, {
+    features: async () => ({}),
+    recommend: async () => cards(),
+  });
+  await tick();
+  const a = el.querySelectorAll("a");
+  expect(a).toHaveLength(2);
+  expect(a[0]?.getAttribute("href")).toBe("/p/1");
+  expect(a[0]?.hasAttribute("onclick")).toBe(false);
+  expect(a[0]?.getAttribute("data-bv-item")).toBe("1");
+  expect(a[0]?.querySelector("b")?.textContent).toBe("10");
+  expect(a[0]?.querySelector("em")?.textContent).toBe("used");
+  expect(a[0]?.querySelector("i")?.textContent).toBe("Because you looked");
+  expect(a[1]?.hasAttribute("href")).toBe(false);
+  expect(a[1]?.querySelector("span")?.textContent).toBe("<i>Two</i>");
+  expect(el.querySelector("p")).toBeNull();
+  expect(el.dataset.state).toBe("ready");
+  vi.unstubAllGlobals();
+});
+
+test("a click on a templated card reports recommendation_clicked, a data-bv-ignore click does not", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const track = vi.fn();
+  const el = mount(`<bv-recommended slot-id="home">${cardHtml}</bv-recommended>`, {
+    features: async () => ({}),
+    recommend: async () => cards(),
+    track,
+  });
+  await tick();
+  const clicks: unknown[] = [];
+  el.addEventListener("bv:click", (e) => clicks.push((e as CustomEvent).detail.item.id));
+  const span = el.querySelectorAll("a")[1]?.querySelector("span");
+  span?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  expect(track).toHaveBeenCalledWith("recommendation_clicked", {
+    recId: "r1",
+    slot: "home",
+    strategy: "similar",
+    variant: "b",
+    itemId: "2",
+  });
+  track.mockClear();
+  el.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  expect(track).not.toHaveBeenCalledWith("recommendation_clicked", expect.anything());
+  expect(clicks).toEqual(["2"]);
+  vi.unstubAllGlobals();
+});
+
+test("bv:click is cancelable: preventDefault stops the navigation, the click is still reported", async () => {
+  const track = vi.fn();
+  const el = mount(`<bv-recommended slot-id="home"></bv-recommended>`, {
+    features: async () => ({}),
+    recommend: async () => cards(),
+    track,
+  });
+  await tick();
+  el.addEventListener("bv:click", (e) => e.preventDefault());
+  const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+  el.querySelector("a")?.dispatchEvent(click);
+  expect(click.defaultPrevented).toBe(true);
+  expect(track).toHaveBeenCalledWith(
+    "recommendation_clicked",
+    expect.objectContaining({ itemId: "1" }),
+  );
+});
+
+test("bv:rendered and bv:shown carry the response; data-state follows", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const events: [string, unknown][] = [];
+  const recs = Object.assign(cards(), { ...rec, personalized: false });
+  const host = document.createElement("div");
+  host.innerHTML = `<bv-rail slot-id="home" heading="Next"></bv-rail>`;
+  const el = host.firstElementChild as El;
+  el.sdk = { features: async () => ({}), recommend: async () => recs, track: vi.fn() };
+  for (const n of ["bv:rendered", "bv:shown"])
+    el.addEventListener(n, (e) => events.push([n, (e as CustomEvent).detail]));
+  document.body.append(el);
+  expect(el.dataset.state).toBe("loading");
+  await tick();
+  expect(el.dataset.state).toBe("ready");
+  expect(events.map((e) => e[0])).toEqual(["bv:rendered", "bv:shown"]);
+  const detail = events[0]?.[1] as { items: unknown[]; personalized: boolean; recId: string };
+  expect(detail.items).toHaveLength(2);
+  expect(detail.personalized).toBe(false);
+  expect(detail.recId).toBe("r1");
+  expect(el.querySelector("h3")?.textContent).toBe("Next");
+  expect(el.querySelector("ul")?.className).toBe("bv-list");
+  expect(el.querySelector("li")?.className).toBe("bv-item");
+  vi.unstubAllGlobals();
+});
+
+test("bv:empty fires and the fallback stays; bv:error fires and the fallback stays", async () => {
+  const empty = mount(`<bv-recommended slot-id="a">fallback</bv-recommended>`, {
+    features: async () => ({}),
+    recommend: async () => Object.assign([], { fallback: "no_consent" }),
+  });
+  const seen: string[] = [];
+  empty.addEventListener("bv:empty", (e) => seen.push((e as CustomEvent).detail.fallback));
+  await tick();
+  expect(empty.dataset.state).toBe("empty");
+  expect(empty.textContent).toBe("fallback");
+  expect(seen).toEqual(["no_consent"]);
+
+  const failing = mount(`<bv-recommended slot-id="a">fallback</bv-recommended>`, {
+    features: async () => ({}),
+    recommend: async () => {
+      throw new Error("network");
+    },
+  });
+  const errs: unknown[] = [];
+  failing.addEventListener("bv:error", (e) => errs.push((e as CustomEvent).detail.error));
+  await tick();
+  expect(failing.dataset.state).toBe("error");
+  expect(failing.textContent).toBe("fallback");
+  expect((errs[0] as Error).message).toBe("network");
+});
+
+test("an emptied refresh puts the server-rendered content back", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  let list: unknown[] = cards();
+  const el = mount(`<bv-recommended slot-id="a">fallback</bv-recommended>`, {
+    features: async () => ({}),
+    recommend: async () => list,
+  });
+  await tick();
+  expect(el.querySelectorAll("li")).toHaveLength(2);
+  list = [];
+  await (el as unknown as { refresh(): Promise<void> }).refresh();
+  expect(el.dataset.state).toBe("empty");
+  expect(el.textContent).toBe("fallback");
+  vi.unstubAllGlobals();
+});
+
+test("a changed attribute re-renders and the fields attribute reaches recommend()", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const recommend = vi.fn(async () => cards());
+  const el = mount(`<bv-recommended slot-id="home" fields="price, brand"></bv-recommended>`, {
+    features: async () => ({}),
+    recommend,
+    track: vi.fn(),
+  });
+  await tick();
+  expect(recommend).toHaveBeenCalledTimes(1);
+  expect(recommend).toHaveBeenLastCalledWith({
+    slot: "home",
+    limit: 6,
+    fields: ["price", "brand"],
+  });
+  el.setAttribute("item-id", "sku-2");
+  await tick();
+  expect(recommend).toHaveBeenCalledTimes(2);
+  expect(recommend).toHaveBeenLastCalledWith({
+    slot: "home",
+    itemId: "sku-2",
+    limit: 6,
+    fields: ["price", "brand"],
+  });
+  vi.unstubAllGlobals();
+});
+
+test("only the newest render is written when attributes change quickly", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const slow = new Promise<unknown[]>((r) =>
+    setTimeout(() => r([{ id: "old", title: "Old" }]), 20),
+  );
+  let n = 0;
+  const el = mount(`<bv-recommended slot-id="a"></bv-recommended>`, {
+    features: async () => ({}),
+    recommend: async () => (n++ === 0 ? slow : [{ id: "new", title: "New" }]),
+  });
+  await tick();
+  el.setAttribute("slot-id", "b");
+  await new Promise((r) => setTimeout(r, 40));
+  expect(el.textContent).toBe("New");
   vi.unstubAllGlobals();
 });
