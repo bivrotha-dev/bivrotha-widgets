@@ -15,7 +15,12 @@
     "lib": [
       "ES2023",
       "DOM"
-    ]
+    ],
+    "paths": {
+      "@bivrotha/sdk/template": [
+        "../js/src/slots/template.ts"
+      ]
+    }
   },
   "include": [
     "src",

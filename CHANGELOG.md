@@ -2,6 +2,40 @@
 
 All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [semver](https://semver.org/) (see STABILITY.md).
 
+## [0.5.0] - 2026-12-19
+
+First npm release (the package is no longer private).
+
+### Added
+
+- `<template data-card>`: the card is the site's own markup, rendered once per item with `{field}`
+  attributes and `[data-bv-field]` text (URL attributes scheme-checked, `on*` removed). Fields: `id`,
+  `title`, `url`, `image`, `price`, `currency`, `brand`, `category`, `reason` (its text) and every catalog
+  attribute as `attr_<name>`.
+- `fields` attribute on `bv-recommended` and `bv-rail`: the catalog fields to return.
+- DOM events `bv:rendered`, `bv:empty`, `bv:error`, `bv:shown` and `bv:click` (cancelable), and `data-state`
+  (`loading`, `ready`, `empty`, `error`).
+- `data-bv-item` on each card root and `data-bv-ignore`: a click on the card reports
+  `recommendation_clicked`, a click on an element marked `data-bv-ignore` does not.
+- Built-in card class names `bv-list`, `bv-item`, `bv-link`, `bv-image`, `bv-title` and CSS custom
+  properties `--bv-gap`, `--bv-card-width`, `--bv-image-ratio`, `--bv-columns`.
+- `observedAttributes` (`slot-id`, `catalog`, `strategy`, `item-id`, `limit`, `fields`, and `heading` on the
+  rail): a changed attribute fetches and renders again. `refresh()` does it on demand.
+- `dist/index.js`: every element in one bundle (12 KB gzip budget), and the package `exports`
+  `.`, `./recommended`, `./rail`, `./hero` and `./preference-centre`.
+
+### Changed
+
+- Clicks are detected on the nearest `data-bv-item` ancestor instead of the built-in link, so a
+  template's own link is reported. The built-in markup (`ul > li > a`) is unchanged.
+- An empty answer or an error puts the server-rendered children back after an earlier render.
+- `recommendation_shown` carries `recId`, `slot`, `strategy` and `variant` from the response when the
+  SDK returns them on the items array.
+
+### Removed
+
+- `private: true`: the package is published to npm.
+
 ## [0.4.0] - 2026-12-18
 
 ### Changed

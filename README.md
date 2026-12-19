@@ -1,18 +1,23 @@
 # @bivrotha/widgets
 
-Drop-in custom elements for personalisation: a rule-driven hero, a recommendations list and a content rail. Each is its own self-registering ESM bundle (6 KB gzip max) built with DOM APIs only (no `innerHTML`). If consent or the network fails, the server-rendered fallback inside the element stays.
+Drop-in custom elements for personalisation: a rule-driven hero, a recommendations list, a content rail and a preference centre. Each is its own self-registering ESM bundle (6 KB gzip max), and `dist/index.js` has all four (12 KB) built with DOM APIs only (no `innerHTML`). If consent or the network fails, the server-rendered fallback inside the element stays.
 
 ## Install
 
-Not published yet (`private` package). Build from `sdk/widgets` with `npm run build`; the bundles are `dist/personalised-hero.js`, `dist/recommended-items.js` and `dist/content-rail.js`.
-
-Widgets read the SDK from the element's `sdk` property, else `window.bivrotha`:
+```bash
+npm i @bivrotha/sdk @bivrotha/widgets
+```
 
 ```js
-import { init, features, track } from "@bivrotha/sdk";
-init({ propertyKey: "bvp_...", consent: "MyCmp" });
-window.bivrotha = { features, track, recommend: myRecommend };
+import { init } from "@bivrotha/sdk";
+import "@bivrotha/widgets"; // defines all four elements (or "@bivrotha/widgets/recommended", "/rail", "/hero", "/preference-centre")
+
+window.bivrotha = init({ propertyKey: "bvp_...", consent: "MyCmp" });
 ```
+
+Or from a CDN: `<script type="module" src="https://cdn.jsdelivr.net/npm/@bivrotha/widgets@0.5.0/dist/index.js"></script>`.
+
+Widgets read the SDK from the element's `sdk` property, else `window.bivrotha`. `<bv-hero>`, `<bv-recommended>` and `<bv-rail>` need only `features`, `track` and `recommend` (`window.bivrotha = { features, track, recommend }`); `<bv-preference-centre>` needs the full instance.
 
 ## Elements
 
@@ -29,9 +34,26 @@ window.bivrotha = { features, track, recommend: myRecommend };
 
 Rules are `feature op number => block`, separated by `;` or new lines, operators `> >= < <= == !=`; first match wins, else `default`. A truthy `holdout` feature forces `default`. Emits `widget_view`.
 
-### `<bv-recommended slot-id="home" catalog="shop" limit="6">` and `<bv-rail slot-id catalog limit heading>`
+### `<bv-recommended>` and `<bv-rail>`
 
-Call `sdk.recommend({ slot, catalog, limit })` and render items with `title`, `url` and `image` (only `http(s)` or same-origin URLs). Clicks emit `widget_click`. Your `recommend` must return items with those fields: wrap the edge's `POST /v1/recommend` (which returns ids and scores) and join your product data ([recommendation recipe](https://bivrotha.com/docs/recipes/recommendation-carousel)).
+```html
+<bv-recommended slot-id="home" fields="title,url,image,price">
+  <template data-card>
+    <a href="{url}"><img src="{image}" alt="" /><span data-bv-field="title"></span>
+      <b data-bv-field="price"></b><button data-bv-ignore>Save</button></a>
+  </template>
+  <p>Server-rendered fallback, kept without consent, on error or when the list is empty.</p>
+</bv-recommended>
+```
+
+Attributes: `slot-id`, `catalog`, `strategy`, `item-id`, `limit` (6, rail 8), `fields` (comma list of catalog fields to return), and `heading` on `<bv-rail>`. Changing one fetches again; `el.refresh()` does too.
+
+- **Card.** A direct child `<template data-card>` is rendered once per item: `{field}` in attributes, `[data-bv-field="name"]` text, URLs checked (`http(s)` and relative only), `on*` attributes removed. Fields: `id`, `title`, `url`, `image`, `price`, `currency`, `brand`, `category`, `reason` (its text) and every catalog attribute as `attr_<name>`. Without a template the built-in card (`bv-list`, `bv-item`, `bv-link`, `bv-image`, `bv-title`) is used.
+- **Style.** Light DOM, so your CSS applies. Custom properties: `--bv-gap` (12px), `--bv-card-width` (160px), `--bv-image-ratio` (1/1), `--bv-columns` (auto-fill).
+- **Events** (bubbling, composed, on the element): `bv:rendered`, `bv:empty`, `bv:error`, `bv:shown`, `bv:click` (cancelable). `data-state` is `loading`, `ready`, `empty` or `error`.
+- **Reporting.** `recommendation_shown` once per render when half the list is visible; `recommendation_clicked` for a click on a card (the nearest `data-bv-item`), not for one inside a `data-bv-ignore` element. Both carry `recId`, `slot`, `strategy` and `variant`, so the strategy report needs no code.
+
+Every attribute, event and the consent, error and empty behaviour are in the [widgets reference](https://bivrotha.com/docs/reference/widgets). Each SDK returns the whole recommend answer: see [what each SDK returns](https://bivrotha.com/docs/recommendations#what-each-sdk-returns).
 
 ### `<bv-preference-centre heading="What we know about you">`
 
@@ -44,6 +66,7 @@ to your own page; `portal="off"` hides it. Needs the full SDK (`profile`, `prefe
 
 ## Documentation
 
+- [Widgets reference](https://bivrotha.com/docs/reference/widgets)
 - [Personalised home page](https://bivrotha.com/docs/recipes/personalised-home-page)
 - [Recommendation carousel](https://bivrotha.com/docs/recipes/recommendation-carousel)
 - [Known issues](https://bivrotha.com/docs/known-issues)
