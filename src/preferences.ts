@@ -1,4 +1,5 @@
 import { define, type Sdk, Widget } from "./base";
+import { arrange, definitionMap, labelOf, showLines } from "./preference-present";
 
 /**
  * <bv-preference-centre heading="What we know about you">
@@ -20,6 +21,10 @@ import { define, type Sdk, Widget } from "./base";
  * "Messages" (MK-89): when the org declared topics, one row per topic and one checkbox per channel
  * (a required topic is locked on), a "Pause all until" date control and a "Resume" button; every
  * change is written with the visitor's token through `preferences.setTopic` / `pause` / `resume`.
+ * Keys are labelled in the visitor's language (`navigator.language`), grouped under their display
+ * group and ordered from the org's preference definitions (PF-79); a price band reads `min to max
+ * CUR`, a band per category and an object list one line per entry. Without definitions the key
+ * with underscores as spaces is the label.
  * DOM APIs only (no innerHTML): every value is text.
  */
 // The public site host serves the rights portal (/rights, /preferences, /api/v1/rights/*); the
@@ -246,7 +251,7 @@ export class BvPreferenceCentre extends Widget {
     const prefs = sdk.preferences;
     const tp = prefs as Sdk["preferences"] & TopicPrefs;
     const [stored, doc, registry] = await Promise.all([
-      prefs.get(),
+      prefs.get({ definitions: true }),
       sdk.profile
         ? sdk.profile({ include: ["interests"] }).catch(() => null)
         : Promise.resolve(null),
@@ -282,8 +287,10 @@ export class BvPreferenceCentre extends Widget {
       });
       return b;
     };
-    const show = (v: unknown) =>
-      Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : String(v);
+    const defs = definitionMap(
+      (stored as { definitions?: Parameters<typeof definitionMap>[0] } | null)?.definitions,
+    );
+    const locale = typeof navigator === "undefined" ? "en" : navigator.language || "en";
 
     const root = el("section");
     root.setAttribute("aria-label", this.getAttribute("heading") ?? "Your preferences");
@@ -293,10 +300,16 @@ export class BvPreferenceCentre extends Widget {
     const told = el("ul", undefined, "list");
     const keys = Object.keys(stated).filter((k) => stated[k]?.source === "stated");
     if (!keys.length) told.append(el("li", "Nothing yet.", "item"));
-    for (const k of keys) {
-      const li = el("li", `${k.replaceAll("_", " ")}: ${show(stated[k]?.value)} `, "item");
-      li.append(button(`Remove ${k.replaceAll("_", " ")}`, () => prefs.set({ [k]: null })));
-      told.append(li);
+    const shown = arrange(keys, defs);
+    for (const g of shown) {
+      if (g.group) told.append(el("li", g.group, "group"));
+      for (const k of g.keys) {
+        const text = labelOf(defs[k], k, locale);
+        const lines = showLines(defs[k], stated[k]?.value, locale);
+        const li = el("li", `${text}: ${lines.join("; ")} `, "item");
+        li.append(button(`Remove ${text}`, () => prefs.set({ [k]: null })));
+        told.append(li);
+      }
     }
     root.append(told);
 

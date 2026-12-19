@@ -19,7 +19,8 @@ export interface Sdk {
   /** Present in the full SDK: the visitor's profile document and stated preferences. */
   profile?(o?: { include?: string[] }): Promise<Record<string, unknown> | null>;
   preferences?: {
-    get(): Promise<Record<string, unknown> | null>;
+    /** `{definitions: true}` also returns the org's preference vocabulary (labels, groups, order). */
+    get(o?: { definitions?: boolean }): Promise<Record<string, unknown> | null>;
     set(values: Record<string, unknown>): Promise<Record<string, unknown> | null>;
     clear(o?: { source?: string }): Promise<Record<string, unknown> | null>;
   };

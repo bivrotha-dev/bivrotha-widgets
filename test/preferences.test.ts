@@ -154,3 +154,45 @@ test("a portal host that does not serve the rights API is never offered", async 
   await portalServes("https://ok.example", ok as typeof fetch);
   expect(ok).toHaveBeenCalledTimes(1);
 });
+
+test("labels, groups and orders the stated values from the definitions, in the visitor's language", async () => {
+  const lang = vi.spyOn(navigator, "language", "get").mockReturnValue("de-DE");
+  const get = vi.fn(async () => ({
+    preferences: {
+      fit: { value: "slim", source: "stated" },
+      size: { value: ["M"], source: "stated" },
+      price_bands: {
+        value: [
+          { category: "fashion/watches", min: 200, max: 1500, currency: "USD" },
+          { category: "fashion/tops", min: 5, max: 40, currency: "USD" },
+        ],
+        source: "stated",
+      },
+      price_band: { value: { min: 1, max: 9, currency: "EUR" }, source: "stated" },
+    },
+    definitions: [
+      { key: "fit", label: "Fit", labels: { de: "Passform" }, displayGroup: "Clothing", order: 2 },
+      { key: "size", label: "Your sizes", displayGroup: "Clothing", order: 1 },
+    ],
+  }));
+  const sdk = {
+    features: async () => ({}),
+    recommend: async () => [],
+    preferences: { get, set: vi.fn(async () => ({})), clear: vi.fn(async () => ({})) },
+  };
+  const el = mount(sdk);
+  await tick();
+  await tick();
+  lang.mockRestore();
+  expect(get).toHaveBeenCalledWith({ definitions: true });
+  const text = el.textContent ?? "";
+  expect(text).toContain("Passform: slim");
+  expect(text).toContain("Your sizes: M");
+  expect(text).toContain("fashion/watches: 200 to 1500 USD; fashion/tops: 5 to 40 USD");
+  expect(text).toContain("price band: 1 to 9 EUR");
+  expect(text.indexOf("Clothing")).toBeLessThan(text.indexOf("Your sizes"));
+  expect(text.indexOf("Your sizes")).toBeLessThan(text.indexOf("Passform"));
+  // ungrouped keys come first
+  expect(text.indexOf("price band:")).toBeLessThan(text.indexOf("Clothing"));
+  expect(el.querySelector("button")?.textContent).toContain("Remove");
+});
