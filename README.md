@@ -64,6 +64,18 @@ email, posted to the hosted rights portal (`portal`, default `https://bivrotha.c
 as `https://bivrotha.com/rights`). `delete-url="/privacy/requests"` replaces the form with a link
 to your own page; `portal="off"` hides it. Needs the full SDK (`profile`, `preferences`).
 
+Consent, language and sign-in (CS-50):
+
+- `lang="fr"` picks the language (built in: en, es, fr, de, it, pt, nl, pl, sv, ja; default the page's
+  `<html lang>`). The `strings` property rewords or translates any text
+  (`el.strings = { fr: { title: "Vos données" } }`), `purposeLabels` names the purposes
+  (`{ fr: { advertising: { name: "Publicité" } } }`).
+- A consent section shows one switch per purpose. With `view-token="…"` (from
+  `POST /api/v1/rights/view-token`, scoped to your org) the switches read and write the site's
+  answers through the hosted portal. Without a token it shows what the SDK knows and a "Manage
+  consent" button that fires the cancelable `bv-consent-open` event (and calls `el.onConsentOpen`)
+  so your own consent tool opens. `consent="off"` leaves the section out.
+
 ## Documentation
 
 - [Widgets reference](https://bivrotha.com/docs/reference/widgets)
