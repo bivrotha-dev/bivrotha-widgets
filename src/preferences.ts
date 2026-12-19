@@ -254,7 +254,12 @@ export class BvPreferenceCentre extends Widget {
     ]);
     const stated = (stored?.preferences ?? {}) as Record<
       string,
-      { value: unknown; source: string }
+      {
+        value: unknown;
+        source: string;
+        count?: number;
+        entries?: { value: string; expiresAt: string | null }[];
+      }
     >;
     const interests = ((doc?.interests ?? []) as { node: string; source: string }[]).slice(0, 10);
     const hidden = new Set(
@@ -291,10 +296,29 @@ export class BvPreferenceCentre extends Widget {
 
     root.append(el("h4", "What you told us"));
     const told = el("ul", undefined, "list");
-    const keys = Object.keys(stated).filter((k) => stated[k]?.source === "stated");
-    if (!keys.length) told.append(el("li", "Nothing yet.", "item"));
+    // hidden_items is a count with its own row below (PF-73)
+    const keys = Object.keys(stated).filter(
+      (k) => stated[k]?.source === "stated" && k !== "hidden_items",
+    );
+    const hiddenCount = stated.hidden_items?.count ?? 0;
+    if (!keys.length && !hiddenCount) told.append(el("li", "Nothing yet.", "item"));
+    // PF-75: an entry that expires reads "Zeta (until 31 Jan 2027)"
+    const text = (k: string) => {
+      const e = stated[k]?.entries;
+      if (!e?.some((x) => x.expiresAt)) return show(stated[k]?.value);
+      return e
+        .map((x) =>
+          x.expiresAt ? `${x.value} (until ${new Date(x.expiresAt).toLocaleDateString()})` : x.value,
+        )
+        .join(", ");
+    };
+    if (hiddenCount) {
+      const li = el("li", `${hiddenCount} hidden ${hiddenCount === 1 ? "item" : "items"} `, "item");
+      li.append(button("Clear hidden items", () => prefs.set({ hidden_items: null })));
+      told.append(li);
+    }
     for (const k of keys) {
-      const li = el("li", `${k.replaceAll("_", " ")}: ${show(stated[k]?.value)} `, "item");
+      const li = el("li", `${k.replaceAll("_", " ")}: ${text(k)} `, "item");
       li.append(button(`Remove ${k.replaceAll("_", " ")}`, () => prefs.set({ [k]: null })));
       told.append(li);
     }
