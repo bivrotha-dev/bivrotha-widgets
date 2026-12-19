@@ -1,4 +1,5 @@
 import { define, type Sdk, Widget } from "./base";
+import { type WearersApi, wearerRows, wearersSection } from "./wearers";
 
 /**
  * <bv-preference-centre heading="What we know about you">
@@ -15,7 +16,8 @@ import { define, type Sdk, Widget } from "./base";
  * hides it. The portal link and form appear only once the host answers the rights probe
  * (`data-portal="ready"`; `"unavailable"` when it does not). Themeable with CSS custom
  * properties (--bv-pc-gap, --bv-pc-border, --bv-pc-accent)
- * and `part` names (heading, list, item, button, link, messages, topic, channel, pause).
+ * and `part` names (heading, list, item, button, link, messages, topic, channel, pause, wearers).
+ * "People you shop for" (PF-20): one row per wearer with its sizes and a remove button.
  *
  * "Messages" (MK-89): when the org declared topics, one row per topic and one checkbox per channel
  * (a required topic is locked on), a "Pause all until" date control and a "Resume" button; every
@@ -291,7 +293,8 @@ export class BvPreferenceCentre extends Widget {
 
     root.append(el("h4", "What you told us"));
     const told = el("ul", undefined, "list");
-    const keys = Object.keys(stated).filter((k) => stated[k]?.source === "stated");
+    // wearers have their own section below, not a JSON dump
+    const keys = Object.keys(stated).filter((k) => k !== "wearers" && stated[k]?.source === "stated");
     if (!keys.length) told.append(el("li", "Nothing yet.", "item"));
     for (const k of keys) {
       const li = el("li", `${k.replaceAll("_", " ")}: ${show(stated[k]?.value)} `, "item");
@@ -299,6 +302,19 @@ export class BvPreferenceCentre extends Widget {
       told.append(li);
     }
     root.append(told);
+
+    const people = wearerRows(stated.wearers?.value);
+    if (people.length) {
+      root.append(
+        wearersSection(
+          people,
+          (sdk as Sdk & { wearers?: WearersApi }).wearers,
+          (v) => prefs.set(v),
+          el,
+          button,
+        ),
+      );
+    }
 
     if (registry?.topics.length && tp.setTopic) {
       root.append(messagesSection(tp, registry, stated, el, button, () => this.render(sdk)));

@@ -154,3 +154,62 @@ test("a portal host that does not serve the rights API is never offered", async 
   await portalServes("https://ok.example", ok as typeof fetch);
   expect(ok).toHaveBeenCalledTimes(1);
 });
+
+test("lists the wearers with their sizes and removes one through the SDK (PF-20)", async () => {
+  const remove = vi.fn(async () => ({}));
+  const set = vi.fn(async () => ({}));
+  const wearers = [
+    { id: "mia", label: "Mia", relation: "child", sizes: { "footwear.size_kids": ["3Y"], "apparel.top": ["3Y", "M"] } },
+    { id: "rex", label: "Rex <b>", relation: "pet", stale: true },
+  ];
+  const sdk = {
+    features: async () => ({}),
+    recommend: async () => [],
+    wearers: { remove },
+    preferences: {
+      get: async () => ({ preferences: { wearers: { value: wearers, source: "stated" } } }),
+      set,
+      clear: vi.fn(async () => ({})),
+    },
+  };
+  const el = mount(sdk);
+  await tick();
+  await tick();
+  expect(el.textContent).toContain("Mia (child): 3Y, M");
+  expect(el.textContent).toContain("Rex <b> (pet) - may be out of date"); // text, never markup
+  expect(el.textContent).not.toContain("wearers:"); // not dumped as JSON under "What you told us"
+  expect(el.querySelector("[part=wearers] b")).toBeNull();
+  const remover = [...el.querySelectorAll("button")].find((b) => b.textContent === "Remove Mia");
+  remover?.click();
+  await tick();
+  expect(remove).toHaveBeenCalledWith("mia");
+});
+
+test("without sdk.wearers a removal rewrites the wearers preference", async () => {
+  const set = vi.fn(async () => ({}));
+  const sdk = {
+    features: async () => ({}),
+    recommend: async () => [],
+    preferences: {
+      get: async () => ({
+        preferences: {
+          wearers: {
+            value: [
+              { id: "mia", label: "Mia", relation: "child" },
+              { id: "sam", label: "Sam", relation: "partner" },
+            ],
+            source: "stated",
+          },
+        },
+      }),
+      set,
+      clear: vi.fn(async () => ({})),
+    },
+  };
+  const el = mount(sdk);
+  await tick();
+  await tick();
+  [...el.querySelectorAll("button")].find((b) => b.textContent === "Remove Mia")?.click();
+  await tick();
+  expect(set).toHaveBeenCalledWith({ wearers: [{ id: "sam", label: "Sam", relation: "partner" }] });
+});
