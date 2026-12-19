@@ -5,6 +5,8 @@ export interface RecommendOpts {
   strategy?: string;
   itemId?: string;
   limit?: number;
+  /** Stay inside one seller's items (the `owner` attribute). */
+  scope?: { owner: string };
 }
 export interface Sdk {
   features(patterns: string[]): Promise<Record<string, unknown>>;
@@ -32,7 +34,7 @@ export interface Item {
   [k: string]: unknown;
 }
 
-/** Reads slot-id, catalog, strategy, item-id and limit attributes into a recommend body. */
+/** Reads slot-id, catalog, strategy, item-id, owner and limit attributes into a recommend body. */
 export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
   const o: RecommendOpts = { limit: Number(el.getAttribute("limit")) || limit };
   const attrs = { slot: "slot-id", catalog: "catalog", strategy: "strategy", itemId: "item-id" };
@@ -40,6 +42,8 @@ export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
     const v = el.getAttribute(a);
     if (v) o[k] = v;
   }
+  const owner = el.getAttribute("owner");
+  if (owner) o.scope = { owner };
   return o;
 }
 

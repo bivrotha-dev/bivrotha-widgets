@@ -31,6 +31,8 @@ Rules are `feature op number => block`, separated by `;` or new lines, operators
 
 ### `<bv-recommended slot-id="home" catalog="shop" limit="6">` and `<bv-rail slot-id catalog limit heading>`
 
+An `owner="seller-1"` attribute adds `scope: { owner }`, so the list stays inside that seller's items.
+
 Call `sdk.recommend({ slot, catalog, limit })` and render items with `title`, `url` and `image` (only `http(s)` or same-origin URLs). Clicks emit `widget_click`. Your `recommend` must return items with those fields: wrap the edge's `POST /v1/recommend` (which returns ids and scores) and join your product data ([recommendation recipe](https://bivrotha.com/docs/recipes/recommendation-carousel)).
 
 ### `<bv-preference-centre heading="What we know about you">`
