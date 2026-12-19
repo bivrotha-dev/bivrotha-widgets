@@ -76,4 +76,4 @@ to your own page; `portal="off"` hides it. Needs the full SDK (`profile`, `prefe
 
 Apache-2.0.
 
-This repository is a read-only mirror of the package in the Bivrotha monorepo. Open issues here; changes land upstream and sync automatically.
+This repository is a read-only mirror of the package in the Bivrotha monorepo. Open issues [here](https://github.com/bivrotha-dev/bivrotha-widgets/issues/new?template=sdk.yml); changes land upstream and sync automatically.
