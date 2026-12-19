@@ -31,7 +31,7 @@ Rules are `feature op number => block`, separated by `;` or new lines, operators
 
 ### `<bv-recommended slot-id="home" catalog="shop" limit="6">` and `<bv-rail slot-id catalog limit heading>`
 
-Call `sdk.recommend({ slot, catalog, limit })` and render items with `title`, `url` and `image` (only `http(s)` or same-origin URLs). Clicks emit `widget_click`. Your `recommend` must return items with those fields: wrap the edge's `POST /v1/recommend` (which returns ids and scores) and join your product data ([recommendation recipe](https://bivrotha.com/docs/recipes/recommendation-carousel)).
+Call `sdk.recommend({ slot, catalog, limit })` and render items with `title`, `url` and `image` (only `http(s)` or same-origin URLs). Clicks emit `widget_click`. `bv-recommended` and `bv-rail` also report `recommendation_shown` (with `itemIds` and the `viewedItemIds` that were at least half visible) and `recommendation_clicked` (with `position`, the 0-based rank), which feed the recommendation report. Your `recommend` must return items with those fields: wrap the edge's `POST /v1/recommend` (which returns ids and scores) and join your product data ([recommendation recipe](https://bivrotha.com/docs/recipes/recommendation-carousel)).
 
 ### `<bv-preference-centre heading="What we know about you">`
 

@@ -43,7 +43,11 @@ export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
   return o;
 }
 
-/** recId, slot, strategy and variant: the fields every recommendation_* event carries (REC-8). */
+/**
+ * recId, slot, strategy and variant: the fields every recommendation_* event carries (REC-8). The
+ * widgets keep the camelCase names of the recommend answer; the edge accepts them as the
+ * `recommendation_id`, `item_ids`, `viewed_item_ids` and `item_id` of the vocabulary.
+ */
 const feedback = (items: Item[], slot: string | undefined) => {
   const first = items[0];
   return {
@@ -55,26 +59,49 @@ const feedback = (items: Item[], slot: string | undefined) => {
 };
 
 /**
- * Reports `recommendation_shown` once, when the list is at least half visible (immediately where
- * IntersectionObserver is missing).
+ * Reports `recommendation_shown` when the first item is at least half visible (immediately, with
+ * no viewability, where IntersectionObserver is missing). Each item is observed on its own
+ * (RC-82): the first event carries `viewedItemIds`, the ids in view by then, and when the page is
+ * hidden or left, one more `recommendation_shown` with the same `recId` and only `viewedItemIds`
+ * adds the ones that came into view later. A second event is needed because an event id is
+ * counted once; the engine joins it to the first.
  */
 export function reportShown(host: HTMLElement, items: Item[], sdk: Sdk, slot?: string) {
   if (!sdk.track || !items.length) return;
   const itemIds = items.map((i) => i.id);
-  const send = () => sdk.track?.("recommendation_shown", { ...feedback(items, slot), itemIds });
-  if (typeof IntersectionObserver === "undefined") {
-    send();
+  const send = (extra: Record<string, unknown>) =>
+    sdk.track?.("recommendation_shown", { ...feedback(items, slot), ...extra });
+  const cards = [...host.querySelectorAll("li")];
+  if (typeof IntersectionObserver === "undefined" || !cards.length) {
+    send({ itemIds });
     return;
   }
+  const seen = new Set<number>(); // positions that were at least half visible
+  let reported = -1; // how many of them the last event carried; -1 until the first event is sent
+  const viewed = () => [...seen].sort((a, b) => a - b).flatMap((i) => itemIds[i] ?? []);
   const io = new IntersectionObserver(
     (entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      io.disconnect();
-      send();
+      for (const e of entries) {
+        const at = cards.indexOf(e.target as HTMLLIElement);
+        if (e.isIntersecting && at >= 0) seen.add(at);
+      }
+      if (reported < 0 && seen.size) {
+        reported = seen.size;
+        send({ itemIds, viewedItemIds: viewed() });
+      }
     },
     { threshold: 0.5 },
   );
-  io.observe(host);
+  for (const c of cards) io.observe(c);
+  const flush = () => {
+    if (reported < 0 || seen.size <= reported) return;
+    reported = seen.size;
+    send({ viewedItemIds: viewed() });
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flush();
+  });
+  globalThis.addEventListener("pagehide", flush);
 }
 
 /** The SDK is injected via the `sdk` property, else read from `window.bivrotha`. */
@@ -98,8 +125,9 @@ export const safeUrl = (u: unknown): string | undefined =>
 /** Builds a list of item cards with DOM APIs only (no innerHTML). */
 export function renderItems(host: HTMLElement, items: Item[], sdk: Sdk, slot?: string) {
   const ul = document.createElement("ul");
-  for (const it of items) {
+  for (const [position, it] of items.entries()) {
     const li = document.createElement("li");
+    li.dataset.position = String(position);
     const a = document.createElement("a");
     const href = safeUrl(it.url);
     if (href) a.href = href;
@@ -115,7 +143,11 @@ export function renderItems(host: HTMLElement, items: Item[], sdk: Sdk, slot?: s
     t.textContent = String(it.title ?? it.id);
     a.append(t);
     a.addEventListener("click", () =>
-      sdk.track?.("recommendation_clicked", { ...feedback(items, slot), itemId: it.id }),
+      sdk.track?.("recommendation_clicked", {
+        ...feedback(items, slot),
+        itemId: it.id,
+        position, // 0-based rank in the answer
+      }),
     );
     li.append(a);
     ul.append(li);
