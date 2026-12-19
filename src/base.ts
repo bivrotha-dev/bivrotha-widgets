@@ -17,11 +17,17 @@ export interface RecommendOpts {
   scope?: { owner: string };
   /** Who is calling: the widgets send `widgets`, which the SDK sends on as `X-Bivrotha-Client: widgets/<version>`. */
   client?: string;
+  /** Where the widget is shown (MK-86): the `surface` attribute, `embed` when absent. */
+  surface?: string;
+}
+/** The per-call options the widgets pass to `track`: their events carry the same surface. */
+export interface TrackOpts {
+  surface?: string;
 }
 export interface Sdk {
   features(patterns: string[]): Promise<Record<string, unknown>>;
   recommend(o: RecommendOpts): Promise<Recs>;
-  track?(name: string, props?: Record<string, unknown>): void;
+  track?(name: string, props?: Record<string, unknown>, opts?: TrackOpts): void;
   /** Present in the full SDK: the visitor's profile document and stated preferences. */
   profile?(o?: { include?: string[] }): Promise<Record<string, unknown> | null>;
   preferences?: {
@@ -62,12 +68,18 @@ export interface Item {
   [k: string]: unknown;
 }
 
+/** The surface of a widget: its `surface` attribute, else `embed`. */
+export const surfaceOf = (el: HTMLElement): string => el.getAttribute("surface") || "embed";
+
 /**
  * Reads slot-id, catalog, strategy, item-id, owner, query, search-id, limit and fields attributes into a
  * recommend body.
  */
 export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
-  const o: RecommendOpts = { limit: Number(el.getAttribute("limit")) || limit };
+  const o: RecommendOpts = {
+    limit: Number(el.getAttribute("limit")) || limit,
+    surface: surfaceOf(el),
+  };
   const attrs = {
     slot: "slot-id",
     catalog: "catalog",
@@ -133,7 +145,11 @@ export function reportShown(
   if (!sdk.track || !items.length) return () => {};
   const itemIds = items.map((i) => i.id);
   const send = (extra: Record<string, unknown>) =>
-    sdk.track?.("recommendation_shown", { ...feedback(items, slot), ...extra });
+    sdk.track?.(
+      "recommendation_shown",
+      { ...feedback(items, slot), ...extra },
+      { surface: surfaceOf(host) },
+    );
   const cards = [...host.querySelectorAll("[data-bv-item]")];
   if (typeof IntersectionObserver === "undefined" || !cards.length) {
     send({ itemIds });
@@ -399,11 +415,15 @@ export abstract class RecommendWidget extends Widget {
     const id = card.getAttribute("data-bv-item");
     const item = this.items.find((i) => i.id === id);
     if (!item) return;
-    (this.sdk ?? (globalThis as Global).bivrotha)?.track?.("recommendation_clicked", {
-      ...this.meta,
-      itemId: id,
-      position: this.items.indexOf(item), // 0-based rank in the answer
-    });
+    (this.sdk ?? (globalThis as Global).bivrotha)?.track?.(
+      "recommendation_clicked",
+      {
+        ...this.meta,
+        itemId: id,
+        position: this.items.indexOf(item), // 0-based rank in the answer
+      },
+      { surface: surfaceOf(this) },
+    );
     const ev = this.emit("bv:click", { item, originalEvent: e }, true);
     if (ev.defaultPrevented) e.preventDefault();
   }
