@@ -46,7 +46,7 @@ Rules are `feature op number => block`, separated by `;` or new lines, operators
 </bv-recommended>
 ```
 
-Attributes: `slot-id`, `catalog`, `strategy`, `item-id`, `limit` (6, rail 8), `fields` (comma list of catalog fields to return), and `heading` on `<bv-rail>`. Changing one fetches again; `el.refresh()` does too.
+Attributes: `slot-id`, `catalog`, `strategy`, `item-id`, `limit` (6, rail 8), `fields` (comma list of catalog fields to return), `owner` (stay inside one seller's items: adds `scope: { owner }`), and `heading` on `<bv-rail>`. Changing one fetches again; `el.refresh()` does too.
 
 - **Card.** A direct child `<template data-card>` is rendered once per item: `{field}` in attributes, `[data-bv-field="name"]` text, URLs checked (`http(s)` and relative only), `on*` attributes removed. Fields: `id`, `title`, `url`, `image`, `price`, `currency`, `brand`, `category`, `reason` (its text) and every catalog attribute as `attr_<name>`. Without a template the built-in card (`bv-list`, `bv-item`, `bv-link`, `bv-image`, `bv-title`) is used.
 - **Style.** Light DOM, so your CSS applies. Custom properties: `--bv-gap` (12px), `--bv-card-width` (160px), `--bv-image-ratio` (1/1), `--bv-columns` (auto-fill).

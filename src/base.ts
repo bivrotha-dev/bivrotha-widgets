@@ -9,6 +9,8 @@ export interface RecommendOpts {
   limit?: number;
   /** Catalog fields to return (the `fields` attribute), so a card template can show them. */
   fields?: string[];
+  /** Stay inside one seller's items (the `owner` attribute). */
+  scope?: { owner: string };
 }
 export interface Sdk {
   features(patterns: string[]): Promise<Record<string, unknown>>;
@@ -51,7 +53,7 @@ export interface Item {
   [k: string]: unknown;
 }
 
-/** Reads slot-id, catalog, strategy, item-id, limit and fields attributes into a recommend body. */
+/** Reads slot-id, catalog, strategy, item-id, owner, limit and fields attributes into a recommend body. */
 export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
   const o: RecommendOpts = { limit: Number(el.getAttribute("limit")) || limit };
   const attrs = { slot: "slot-id", catalog: "catalog", strategy: "strategy", itemId: "item-id" };
@@ -64,6 +66,8 @@ export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
     .map((f) => f.trim())
     .filter(Boolean);
   if (fields.length) o.fields = fields;
+  const owner = el.getAttribute("owner");
+  if (owner) o.scope = { owner };
   return o;
 }
 
