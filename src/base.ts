@@ -67,7 +67,11 @@ export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
   return o;
 }
 
-/** recId, slot, strategy and variant: the fields every recommendation_* event carries (REC-8). */
+/**
+ * recId, slot, strategy and variant: the fields every recommendation_* event carries (REC-8). The
+ * widgets keep the camelCase names of the recommend answer; the edge accepts them as the
+ * `recommendation_id`, `item_ids`, `viewed_item_ids` and `item_id` of the vocabulary.
+ */
 export interface Feedback {
   recId: string | undefined;
   slot: string | undefined;
@@ -85,9 +89,13 @@ export const feedback = (items: Recs, slot: string | undefined): Feedback => {
 };
 
 /**
- * Reports `recommendation_shown` once, when the list is at least half visible (immediately where
- * IntersectionObserver is missing). `onSent` runs after the event is sent. Returns a function that
- * cancels a report still waiting for the list to become visible.
+ * Reports `recommendation_shown` when the first item is at least half visible (immediately, with
+ * no viewability, where IntersectionObserver is missing). Each item is observed on its own
+ * (RC-82): the first event carries `viewedItemIds`, the ids in view by then, and when the page is
+ * hidden or left, one more `recommendation_shown` with the same `recId` and only `viewedItemIds`
+ * adds the ones that came into view later. A second event is needed because an event id is
+ * counted once; the engine joins it to the first. `onSent` runs after the first event is sent.
+ * Returns a function that cancels what is still waiting (the observer and the page listeners).
  */
 export function reportShown(
   host: HTMLElement,
@@ -98,24 +106,47 @@ export function reportShown(
 ): () => void {
   if (!sdk.track || !items.length) return () => {};
   const itemIds = items.map((i) => i.id);
-  const send = () => {
-    sdk.track?.("recommendation_shown", { ...feedback(items, slot), itemIds });
+  const send = (extra: Record<string, unknown>) =>
+    sdk.track?.("recommendation_shown", { ...feedback(items, slot), ...extra });
+  const cards = [...host.querySelectorAll("[data-bv-item]")];
+  if (typeof IntersectionObserver === "undefined" || !cards.length) {
+    send({ itemIds });
     onSent?.();
-  };
-  if (typeof IntersectionObserver === "undefined") {
-    send();
     return () => {};
   }
+  const seen = new Set<number>(); // positions that were at least half visible
+  let reported = -1; // how many of them the last event carried; -1 until the first event is sent
+  const viewed = () => [...seen].sort((a, b) => a - b).flatMap((i) => itemIds[i] ?? []);
   const io = new IntersectionObserver(
     (entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      io.disconnect();
-      send();
+      for (const e of entries) {
+        const at = cards.indexOf(e.target as HTMLLIElement);
+        if (e.isIntersecting && at >= 0) seen.add(at);
+      }
+      if (reported < 0 && seen.size) {
+        reported = seen.size;
+        send({ itemIds, viewedItemIds: viewed() });
+        onSent?.();
+      }
     },
     { threshold: 0.5 },
   );
-  io.observe(host);
-  return () => io.disconnect();
+  for (const c of cards) io.observe(c);
+  const flush = () => {
+    if (reported < 0 || seen.size <= reported) return;
+    reported = seen.size;
+    send({ viewedItemIds: viewed() });
+  };
+  const onHide = () => {
+    if (document.visibilityState === "hidden") flush();
+  };
+  document.addEventListener("visibilitychange", onHide);
+  globalThis.addEventListener("pagehide", flush);
+  return () => {
+    io.disconnect();
+    document.removeEventListener("visibilitychange", onHide);
+    globalThis.removeEventListener("pagehide", flush);
+  };
 }
 
 type Global = { bivrotha?: Sdk };
@@ -202,10 +233,11 @@ export function cardFields(it: Item): Record<string, unknown> {
 function builtInCards(items: Item[]): HTMLUListElement {
   const ul = document.createElement("ul");
   ul.className = "bv-list";
-  for (const it of items) {
+  for (const [position, it] of items.entries()) {
     const li = document.createElement("li");
     li.className = "bv-item";
     li.setAttribute("data-bv-item", it.id);
+    li.dataset.position = String(position);
     const a = document.createElement("a");
     a.className = "bv-link";
     const href = safeUrl(it.url);
@@ -334,6 +366,7 @@ export abstract class RecommendWidget extends Widget {
     (this.sdk ?? (globalThis as Global).bivrotha)?.track?.("recommendation_clicked", {
       ...this.meta,
       itemId: id,
+      position: this.items.indexOf(item), // 0-based rank in the answer
     });
     const ev = this.emit("bv:click", { item, originalEvent: e }, true);
     if (ev.defaultPrevented) e.preventDefault();

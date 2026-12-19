@@ -98,7 +98,102 @@ test("recommended reports shown and clicked with the recId (REC-14)", async () =
   expect(recommend).toHaveBeenCalledWith({ slot: "pdp", itemId: "sku-9", limit: 6 });
   expect(track).toHaveBeenCalledWith("recommendation_shown", { ...rec, itemIds: ["1", "2"] });
   el.querySelectorAll("a")[1]?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  expect(track).toHaveBeenCalledWith("recommendation_clicked", { ...rec, itemId: "2" });
+  expect(track).toHaveBeenCalledWith("recommendation_clicked", {
+    ...rec,
+    itemId: "2",
+    position: 1,
+  });
+  expect(el.querySelectorAll("li")[1]?.dataset.position).toBe("1");
+  vi.unstubAllGlobals();
+});
+
+// An IntersectionObserver the test drives: `show` reports the listed elements as half visible.
+function fakeObserver() {
+  const observed: Element[] = [];
+  let callback: IntersectionObserverCallback = () => {};
+  class Fake {
+    constructor(cb: IntersectionObserverCallback) {
+      callback = cb;
+    }
+    observe(e: Element) {
+      observed.push(e);
+    }
+    disconnect() {}
+  }
+  vi.stubGlobal("IntersectionObserver", Fake);
+  return {
+    observed,
+    show: (...at: number[]) =>
+      callback(
+        at.map((i) => ({ target: observed[i], isIntersecting: true }) as IntersectionObserverEntry),
+        {} as IntersectionObserver,
+      ),
+  };
+}
+
+test("each item is observed; shown carries the ids in view, one update adds the rest (RC-82)", async () => {
+  const io = fakeObserver();
+  const track = vi.fn();
+  const rec = { recId: "r1", strategy: "similar", slot: "home" };
+  const items = Array.from({ length: 12 }, (_, i) => ({ id: `i${i}`, title: `T${i}`, ...rec }));
+  mount(`<bv-rail slot-id="home" limit="12"></bv-rail>`, {
+    features: async () => ({}),
+    recommend: async () => items,
+    track,
+  });
+  await tick();
+  expect(io.observed).toHaveLength(12); // one per <li>, not one for the rail
+  expect(track).not.toHaveBeenCalled(); // nothing in view yet
+  io.show(0, 1, 2);
+  expect(track).toHaveBeenCalledTimes(1);
+  expect(track).toHaveBeenLastCalledWith("recommendation_shown", {
+    ...rec,
+    itemIds: items.map((i) => i.id),
+    viewedItemIds: ["i0", "i1", "i2"],
+  });
+  io.show(5, 3, 4); // scrolled to the 6th item
+  expect(track).toHaveBeenCalledTimes(1); // still the one event: no update before the page is left
+  document.dispatchEvent(new Event("visibilitychange")); // visible: nothing to send
+  expect(track).toHaveBeenCalledTimes(1);
+  vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(track).toHaveBeenCalledTimes(2);
+  expect(track).toHaveBeenLastCalledWith("recommendation_shown", {
+    ...rec,
+    viewedItemIds: ["i0", "i1", "i2", "i3", "i4", "i5"], // in list order, no itemIds
+  });
+  globalThis.dispatchEvent(new Event("pagehide")); // nothing new since: no third event
+  expect(track).toHaveBeenCalledTimes(2);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+test("a click reports its position, and a rail with no observer reports no viewability", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const track = vi.fn();
+  const rec = { recId: "r2", slot: "pdp" };
+  const el = mount(`<bv-rail slot-id="pdp"></bv-rail>`, {
+    features: async () => ({}),
+    recommend: async () => [
+      { id: "a", ...rec },
+      { id: "b", ...rec },
+      { id: "c", ...rec },
+    ],
+    track,
+  });
+  await tick();
+  expect(track).toHaveBeenCalledWith("recommendation_shown", {
+    ...rec,
+    strategy: undefined,
+    variant: undefined,
+    itemIds: ["a", "b", "c"],
+  });
+  expect(JSON.stringify(track.mock.calls[0])).not.toContain("viewedItemIds");
+  el.querySelectorAll("a")[2]?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  expect(track).toHaveBeenLastCalledWith(
+    "recommendation_clicked",
+    expect.objectContaining({ itemId: "c", position: 2, recId: "r2" }),
+  );
   vi.unstubAllGlobals();
 });
 
@@ -160,6 +255,7 @@ test("a click on a templated card reports recommendation_clicked, a data-bv-igno
     strategy: "similar",
     variant: "b",
     itemId: "2",
+    position: 1,
   });
   track.mockClear();
   el.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
