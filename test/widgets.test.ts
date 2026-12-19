@@ -95,7 +95,12 @@ test("recommended reports shown and clicked with the recId (REC-14)", async () =
     track,
   });
   await tick();
-  expect(recommend).toHaveBeenCalledWith({ slot: "pdp", itemId: "sku-9", limit: 6 });
+  expect(recommend).toHaveBeenCalledWith({
+    slot: "pdp",
+    itemId: "sku-9",
+    limit: 6,
+    client: "widgets",
+  });
   expect(track).toHaveBeenCalledWith("recommendation_shown", { ...rec, itemIds: ["1", "2"] });
   el.querySelectorAll("a")[1]?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   expect(track).toHaveBeenCalledWith("recommendation_clicked", {
@@ -363,6 +368,7 @@ test("a changed attribute re-renders and the fields attribute reaches recommend(
     slot: "home",
     limit: 6,
     fields: ["price", "brand"],
+    client: "widgets",
   });
   el.setAttribute("item-id", "sku-2");
   await tick();
@@ -372,6 +378,7 @@ test("a changed attribute re-renders and the fields attribute reaches recommend(
     itemId: "sku-2",
     limit: 6,
     fields: ["price", "brand"],
+    client: "widgets",
   });
   vi.unstubAllGlobals();
 });

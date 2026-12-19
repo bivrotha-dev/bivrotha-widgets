@@ -15,6 +15,8 @@ export interface RecommendOpts {
   fields?: string[];
   /** Stay inside one seller's items (the `owner` attribute). */
   scope?: { owner: string };
+  /** Who is calling: the widgets send `widgets`, which the SDK sends on as `X-Bivrotha-Client: widgets/<version>`. */
+  client?: string;
 }
 export interface Sdk {
   features(patterns: string[]): Promise<Record<string, unknown>>;
@@ -368,7 +370,7 @@ export abstract class RecommendWidget extends Widget {
   protected async render(sdk: Sdk) {
     const n = this.seq;
     const req = requestOf(this, this.defaultLimit);
-    const recs = await sdk.recommend(req);
+    const recs = await sdk.recommend({ ...req, client: "widgets" });
     if (n !== this.seq) return; // a newer render took over
     this.stopShown?.();
     this.items = [...recs];

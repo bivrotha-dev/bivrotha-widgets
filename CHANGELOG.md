@@ -6,6 +6,7 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- `bv-recommended` and `bv-rail` call `sdk.recommend` with `client: "widgets"`, so the SDK sends `X-Bivrotha-Client: widgets/<version>` and the edge counts the calls for the usage numbers in `GET /api/v1/billing` (`recommend.widget`). With no personalization consent the SDK makes the call a cacheable `GET`.
 - `bv-recommended` and `bv-rail` observe each item (half visible): `recommendation_shown` carries
   `viewedItemIds`, the ids in view when the list first appeared, and one more `recommendation_shown`
   with only `viewedItemIds` is sent when the page is hidden if more items came into view. Clicks
