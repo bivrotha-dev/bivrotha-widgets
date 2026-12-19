@@ -14,7 +14,11 @@ import { define, type Sdk, Widget } from "./base";
  * hides it. The portal link and form appear only once the host answers the rights probe
  * (`data-portal="ready"`; `"unavailable"` when it does not). Themeable with CSS custom
  * properties (--bv-pc-gap, --bv-pc-border, --bv-pc-accent)
- * and `part` names (heading, list, item, button, link).
+ * and `part` names (heading, list, item, button, link, messages, topic, channel, pause).
+ *
+ * "Messages" (MK-89): when the org declared topics, one row per topic and one checkbox per channel
+ * (a required topic is locked on), a "Pause all until" date control and a "Resume" button; every
+ * change is written with the visitor's token through `preferences.setTopic` / `pause` / `resume`.
  * DOM APIs only (no innerHTML): every value is text.
  */
 // The public site host serves the rights portal (/rights, /preferences, /api/v1/rights/*); the
@@ -128,15 +132,124 @@ export function rightsForm(
   return form;
 }
 
+/** The topic API of the full SDK's `preferences` (MK-89); older SDKs lack it and the section is skipped. */
+interface TopicPrefs {
+  topics?(): Promise<{ topics: Topic[]; channels: string[] }>;
+  setTopic?(topic: string, channel: string, on: boolean | null): Promise<unknown>;
+  pause?(until: Date | string): Promise<unknown>;
+  resume?(): Promise<unknown>;
+}
+interface Topic {
+  key: string;
+  label: string;
+  description?: string;
+  defaults: Record<string, boolean>;
+  required: boolean;
+}
+
+/** The value in force for one cell: required topics are always on, else stated, else the default. */
+export function topicCell(
+  t: Topic,
+  channel: string,
+  stated: Record<string, Record<string, boolean>> | undefined,
+): boolean {
+  if (t.required) return true;
+  return stated?.[t.key]?.[channel] ?? t.defaults[channel] ?? true;
+}
+
+/** A pause that is still in force (RFC 3339 instant in the future), else null. */
+export function activePause(v: unknown, now = Date.now()): string | null {
+  if (typeof v !== "string") return null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) && t > now ? v : null;
+}
+
+/** The "Messages" section: topic rows, channel checkboxes, pause and resume. */
+function messagesSection(
+  tp: TopicPrefs,
+  reg: { topics: Topic[]; channels: string[] },
+  stated: Record<string, { value: unknown; source: string }>,
+  el: (tag: string, text?: string, part?: string) => HTMLElement,
+  button: (label: string, onClick: () => Promise<unknown>) => HTMLElement,
+  refresh: () => Promise<unknown>,
+): HTMLElement {
+  const sec = el("section", undefined, "messages");
+  sec.append(el("h4", "Messages"));
+  const matrix = stated.topics?.value as Record<string, Record<string, boolean>> | undefined;
+  const channels = reg.channels.length ? reg.channels : ["email"];
+  const table = el("table", undefined, "list");
+  const head = el("tr");
+  head.append(el("th", "Topic"));
+  for (const c of channels) head.append(el("th", c.replaceAll("_", " ")));
+  table.append(head);
+  for (const t of reg.topics) {
+    const row = el("tr", undefined, "topic");
+    row.append(el("th", t.required ? `${t.label} (always sent)` : t.label));
+    for (const c of channels) {
+      const cell = el("td", undefined, "channel");
+      const box = el("input") as HTMLInputElement;
+      box.type = "checkbox";
+      box.checked = topicCell(t, c, matrix);
+      box.disabled = t.required;
+      box.setAttribute("aria-label", `${t.label} by ${c.replaceAll("_", " ")}`);
+      box.addEventListener("change", async () => {
+        box.disabled = true;
+        try {
+          await tp.setTopic?.(t.key, c, box.checked);
+        } catch {
+          box.checked = !box.checked;
+        }
+        box.disabled = t.required;
+      });
+      cell.append(box);
+      row.append(cell);
+    }
+    table.append(row);
+  }
+  sec.append(table);
+  if (tp.pause) {
+    const paused = activePause(stated.paused_until?.value);
+    const form = el("form", undefined, "pause") as HTMLFormElement;
+    const label = el("label", "Pause all until ");
+    const date = el("input") as HTMLInputElement;
+    date.type = "date";
+    date.name = "until";
+    label.append(date);
+    const go = el("button", "Pause", "button") as HTMLButtonElement;
+    go.type = "submit";
+    form.append(label, go);
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!date.value) return;
+      try {
+        await tp.pause?.(new Date(`${date.value}T23:59:59`));
+        await refresh();
+      } catch {
+        go.disabled = false;
+      }
+    });
+    sec.append(form);
+    if (paused) {
+      const note = el("p", `Paused until ${new Date(paused).toLocaleDateString()}.`);
+      note.setAttribute("role", "status");
+      sec.append(note);
+      if (tp.resume) sec.append(button("Resume", () => tp.resume?.() ?? Promise.resolve()));
+    }
+  }
+  return sec;
+}
+
 export class BvPreferenceCentre extends Widget {
   protected async render(sdk: Sdk) {
     if (!sdk.preferences) throw new Error("the full SDK is required");
     const prefs = sdk.preferences;
-    const [stored, doc] = await Promise.all([
+    const tp = prefs as Sdk["preferences"] & TopicPrefs;
+    const [stored, doc, registry] = await Promise.all([
       prefs.get(),
       sdk.profile
         ? sdk.profile({ include: ["interests"] }).catch(() => null)
         : Promise.resolve(null),
+      tp?.topics ? tp.topics().catch(() => null) : Promise.resolve(null),
     ]);
     const stated = (stored?.preferences ?? {}) as Record<
       string,
@@ -185,6 +298,10 @@ export class BvPreferenceCentre extends Widget {
       told.append(li);
     }
     root.append(told);
+
+    if (registry?.topics.length && tp.setTopic) {
+      root.append(messagesSection(tp, registry, stated, el, button, () => this.render(sdk)));
+    }
 
     if (interests.length) {
       root.append(el("h4", "What we inferred from your visits"));
