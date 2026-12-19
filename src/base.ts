@@ -6,6 +6,10 @@ export interface RecommendOpts {
   catalog?: string;
   strategy?: string;
   itemId?: string;
+  /** What the visitor searched for (the `query` attribute): see docs/recommendations.md, "Search". */
+  query?: string;
+  /** The caller's id of the search (the `search-id` attribute), echoed on every item and event. */
+  searchId?: string;
   limit?: number;
   /** Catalog fields to return (the `fields` attribute), so a card template can show them. */
   fields?: string[];
@@ -36,6 +40,7 @@ export type Recs = Item[] & {
   variant?: string | undefined;
   personalized?: boolean | undefined;
   fallback?: string | undefined;
+  searchId?: string | undefined;
 };
 export interface Item {
   id: string;
@@ -46,15 +51,26 @@ export interface Item {
   strategy?: string;
   slot?: string;
   variant?: string;
+  searchId?: string;
   reason?: { text?: string } | string;
   attributes?: Record<string, unknown>;
   [k: string]: unknown;
 }
 
-/** Reads slot-id, catalog, strategy, item-id, limit and fields attributes into a recommend body. */
+/**
+ * Reads slot-id, catalog, strategy, item-id, query, search-id, limit and fields attributes into a
+ * recommend body.
+ */
 export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
   const o: RecommendOpts = { limit: Number(el.getAttribute("limit")) || limit };
-  const attrs = { slot: "slot-id", catalog: "catalog", strategy: "strategy", itemId: "item-id" };
+  const attrs = {
+    slot: "slot-id",
+    catalog: "catalog",
+    strategy: "strategy",
+    itemId: "item-id",
+    query: "query",
+    searchId: "search-id",
+  };
   for (const [k, a] of Object.entries(attrs) as [keyof typeof attrs, string][]) {
     const v = el.getAttribute(a);
     if (v) o[k] = v;
@@ -68,7 +84,8 @@ export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
 }
 
 /**
- * recId, slot, strategy and variant: the fields every recommendation_* event carries (REC-8). The
+ * recId, slot, strategy, variant and searchId: the fields every recommendation_* event carries (REC-8,
+ * RC-72; searchId only for the answer to a search). The
  * widgets keep the camelCase names of the recommend answer; the edge accepts them as the
  * `recommendation_id`, `item_ids`, `viewed_item_ids` and `item_id` of the vocabulary.
  */
@@ -77,6 +94,7 @@ export interface Feedback {
   slot: string | undefined;
   strategy: string | undefined;
   variant: string | undefined;
+  searchId: string | undefined;
 }
 export const feedback = (items: Recs, slot: string | undefined): Feedback => {
   const first = items[0];
@@ -85,6 +103,7 @@ export const feedback = (items: Recs, slot: string | undefined): Feedback => {
     slot: items.slot ?? first?.slot ?? slot,
     strategy: items.strategy ?? first?.strategy,
     variant: items.variant ?? first?.variant,
+    searchId: items.searchId ?? first?.searchId,
   };
 };
 
@@ -304,7 +323,16 @@ function styleOnce() {
  * element inside the card with `data-bv-ignore` (a save button) does not.
  */
 export abstract class RecommendWidget extends Widget {
-  static observedAttributes = ["slot-id", "catalog", "strategy", "item-id", "limit", "fields"];
+  static observedAttributes = [
+    "slot-id",
+    "catalog",
+    "strategy",
+    "item-id",
+    "query",
+    "search-id",
+    "limit",
+    "fields",
+  ];
   protected abstract readonly defaultLimit: number;
   private card?: HTMLTemplateElement;
   private items: Item[] = [];
@@ -313,6 +341,7 @@ export abstract class RecommendWidget extends Widget {
     slot: undefined,
     strategy: undefined,
     variant: undefined,
+    searchId: undefined,
   };
   private stopShown?: () => void;
 

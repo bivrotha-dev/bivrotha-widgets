@@ -392,3 +392,33 @@ test("only the newest render is written when attributes change quickly", async (
   expect(el.textContent).toBe("New");
   vi.unstubAllGlobals();
 });
+
+// ---- RC-72: query and searchId ----
+test("the query and search-id attributes are sent, and the shown and clicked events carry the searchId", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const track = vi.fn();
+  const rec = { recId: "r9", slot: "search", searchId: "s-1" };
+  const recommend = vi.fn(async () => [
+    { id: "j", ...rec },
+    { id: "k", ...rec },
+  ]);
+  const el = mount(
+    `<bv-recommended slot-id="search" query="501 jeans" search-id="s-1"></bv-recommended>`,
+    { features: async () => ({}), recommend, track },
+  );
+  await tick();
+  expect(recommend).toHaveBeenCalledWith({
+    slot: "search",
+    query: "501 jeans",
+    searchId: "s-1",
+    limit: 6,
+  });
+  expect(track).toHaveBeenCalledWith("recommendation_shown", { ...rec, itemIds: ["j", "k"] });
+  el.querySelectorAll("a")[0]?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  expect(track).toHaveBeenLastCalledWith("recommendation_clicked", {
+    ...rec,
+    itemId: "j",
+    position: 0,
+  });
+  vi.unstubAllGlobals();
+});
