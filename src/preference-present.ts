@@ -1,0 +1,99 @@
+/**
+ * How the preference centre widget shows a stored preference (PF-79, PF-76): the label of a key in
+ * the visitor's language, keys grouped and ordered by their definitions, one readable line per
+ * value. The hosted centre holds the same rules (app/src/features/preferences/present.ts); the
+ * two are kept in step by their tests.
+ */
+
+export interface PreferenceDefinition {
+  key: string;
+  type?: string;
+  label?: string;
+  labels?: Record<string, string>;
+  displayGroup?: string;
+  order?: number;
+  fields?: { name: string; label?: string; labels?: Record<string, string> }[] | null;
+}
+
+export type Definitions = Record<string, PreferenceDefinition>;
+
+export const definitionMap = (list: PreferenceDefinition[] | undefined | null): Definitions =>
+  Object.fromEntries((list ?? []).map((d) => [d.key, d]));
+
+/** Text for a language: the exact tag (`de-AT`), then its language part (`de`), then `fallback`. */
+export function inLanguage(
+  labels: Record<string, string> | undefined,
+  fallback: string | undefined,
+  locale: string,
+): string {
+  const by = (tag: string) =>
+    Object.entries(labels ?? {}).find(([k]) => k.toLowerCase() === tag.toLowerCase())?.[1];
+  const tag = locale.replace("_", "-");
+  return by(tag) ?? by(tag.split("-")[0] ?? "") ?? (fallback || "");
+}
+
+/** The label of a key: its translation, else `label`, else the key with underscores as spaces. */
+export function labelOf(
+  def: PreferenceDefinition | undefined,
+  key: string,
+  locale: string,
+): string {
+  return inLanguage(def?.labels, def?.label, locale) || key.replaceAll("_", " ");
+}
+
+/** Keys in display order: ungrouped first, then each group by name; within one, by order then key. */
+export function arrange(keys: string[], defs: Definitions): { group: string; keys: string[] }[] {
+  const group = (k: string) => defs[k]?.displayGroup ?? "";
+  const at = (k: string) => defs[k]?.order ?? 0;
+  const sorted = [...keys].sort(
+    (a, b) => group(a).localeCompare(group(b)) || at(a) - at(b) || (a < b ? -1 : a > b ? 1 : 0),
+  );
+  const out: { group: string; keys: string[] }[] = [];
+  for (const k of sorted) {
+    const last = out[out.length - 1];
+    if (last && last.group === group(k)) last.keys.push(k);
+    else out.push({ group: group(k), keys: [k] });
+  }
+  return out;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+const plain = (v: unknown): string =>
+  Array.isArray(v) ? v.map(plain).join(", ") : isObj(v) ? JSON.stringify(v) : String(v);
+const range = (v: Record<string, unknown>) => `${plain(v.min)} to ${plain(v.max)}`;
+const band = (v: Record<string, unknown>) =>
+  `${range(v)}${typeof v.currency === "string" ? ` ${v.currency}` : ""}`;
+
+/** The value as lines of text: a price band `min to max CUR`, one line per category or object. */
+export function showLines(
+  def: PreferenceDefinition | undefined,
+  value: unknown,
+  locale: string,
+): string[] {
+  const type = def?.type;
+  if (isObj(value) && (type === "price_band" || (!type && "currency" in value && "min" in value)))
+    return [band(value)];
+  if (isObj(value) && type === "number_range") return [range(value)];
+  if (Array.isArray(value) && value.length && value.every(isObj)) {
+    const rows = value as Record<string, unknown>[];
+    if (
+      type === "price_band_list" ||
+      (!type && rows.every((r) => "category" in r && "currency" in r))
+    )
+      return rows.map((r) => `${plain(r.category)}: ${band(r)}`);
+    if (type === "object_list") {
+      const fields = def?.fields ?? [];
+      const name = (k: string) => {
+        const f = fields.find((x) => x.name === k);
+        return inLanguage(f?.labels, f?.label, locale) || k.replaceAll("_", " ");
+      };
+      return rows.map((r) =>
+        Object.entries(r)
+          .map(([k, v]) => `${name(k)}: ${plain(v)}`)
+          .join(", "),
+      );
+    }
+  }
+  return [plain(value)];
+}
