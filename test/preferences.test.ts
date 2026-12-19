@@ -51,6 +51,25 @@ test("lists stated values and inferred interests, and removes on click", async (
   expect(set).toHaveBeenCalledWith({ not_interested: ["fashion/shoes"] });
 });
 
+test("has a second button that forgets what was inferred, the first keeps clearing stated", async () => {
+  const clear = vi.fn(async () => ({}));
+  const sdk = {
+    features: async () => ({}),
+    recommend: async () => [],
+    preferences: { get: async () => ({ preferences: {} }), set: vi.fn(), clear },
+  };
+  const el = mount(sdk);
+  await tick();
+  const press = async (label: string) => {
+    [...el.querySelectorAll("button")].find((b) => b.textContent === label)?.click();
+    await tick();
+  };
+  await press("Clear what you told us");
+  expect(clear).toHaveBeenLastCalledWith();
+  await press("Forget what we inferred");
+  expect(clear).toHaveBeenLastCalledWith({ source: "inferred,network" });
+});
+
 test("without the full SDK it keeps the fallback content", async () => {
   const el = mount({ features: async () => ({}), recommend: async () => [] });
   await tick();

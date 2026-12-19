@@ -4,7 +4,8 @@ import { define, type Sdk, Widget } from "./base";
  * <bv-preference-centre heading="What we know about you">
  *
  * The visitor's own view (PREF-4): what they told us (edit or remove each value), what we inferred
- * (interests, each with "not interested"), "clear everything", "download a copy" (this site's
+ * (interests, each with "not interested"), "clear what you told us", "forget what we inferred"
+ * (inferred and network values), "download a copy" (this site's
  * profile and preferences as JSON), and a built-in access / deletion / opt-out request through the
  * hosted rights portal (`portal` attribute, else the deployment's `rightsPortal` from the SDK
  * remote config, else https://bivrotha.com), confirmed by an emailed
@@ -323,7 +324,11 @@ export class BvPreferenceCentre extends Widget {
     }
 
     const actions = el("p");
-    actions.append(button("Clear everything you told us", () => prefs.clear()));
+    actions.append(button("Clear what you told us", () => prefs.clear()));
+    actions.append(
+      " ",
+      button("Forget what we inferred", () => prefs.clear({ source: "inferred,network" })),
+    );
     actions.append(
       " ",
       button("Download a copy", async () => {
