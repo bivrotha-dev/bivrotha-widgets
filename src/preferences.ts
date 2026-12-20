@@ -1,4 +1,5 @@
 import { define, type Sdk, Widget } from "./base";
+import { type AffinityEntry, type AspectEntry, aspectView } from "./aspect-view";
 import { arrange, definitionMap, labelOf, showLines } from "./preference-present";
 import { type WearersApi, wearerRows, wearersSection } from "./wearers";
 import catalogue from "./preference-strings.json";
@@ -20,6 +21,15 @@ import catalogue from "./preference-strings.json";
  * properties (--bv-pc-gap, --bv-pc-border, --bv-pc-accent)
  * and `part` names (heading, list, item, button, link, messages, topic, channel, pause, wearers).
  * "People you shop for" (PF-20): one row per wearer with its sizes and a remove button.
+ *
+ * "What we know about you" (PF-122): every aspect value held about the visitor, grouped by domain,
+ * one row each with a source tag (`You told us`, `From your activity`, `Worked out from your other
+ * answers`, `Our guess`) and a "This is wrong" button opening a native dialog with two choices:
+ * "Correct it" (writes `preferences.aspects[key]`; a stated value no later event overrides) and "Don't
+ * use this" (null: do not hold or infer it). Corrected rows say "You corrected this" and unknown ones
+ * are listed under "You asked us not to use"; both have an undo (DELETE ?aspect=key). `aspects="off"`
+ * hides the block; at most 200 rows show before "Show all". Extra `part` names: aspects, domain,
+ * aspect, source, dialog.
  *
  * "Messages" (MK-89): when the org declared topics, one row per topic and one checkbox per channel
  * (a required topic is locked on), a "Pause all until" date control and a "Resume" button; every
@@ -317,7 +327,7 @@ const PURPOSES = [
 ];
 
 export class BvPreferenceCentre extends Widget {
-  static observedAttributes = ["lang", "consent", "view-token"];
+  static observedAttributes = ["lang", "consent", "view-token", "aspects"];
   /** Rewording or translation of any text (see the class comment). */
   strings?: Overrides;
   /** Per-language purpose names and descriptions. */
@@ -447,10 +457,13 @@ export class BvPreferenceCentre extends Widget {
     const lang = this.getAttribute("lang") || document.documentElement.lang || "en";
     const t = textsOf(lang, this.strings);
     const tp = prefs as Sdk["preferences"] & TopicPrefs;
+    const withAspects = this.getAttribute("aspects") !== "off";
+    // the same sections the block shows, so the downloaded copy matches the screen
+    const include = withAspects ? ["interests", "aspects", "affinities"] : ["interests"];
     const [stored, doc, registry] = await Promise.all([
       prefs.get({ definitions: true }),
       sdk.profile
-        ? sdk.profile({ include: ["interests"] }).catch(() => null)
+        ? sdk.profile({ include }).catch(() => null)
         : Promise.resolve(null),
       tp?.topics ? tp.topics().catch(() => null) : Promise.resolve(null),
     ]);
@@ -506,7 +519,8 @@ export class BvPreferenceCentre extends Widget {
     // wearers have their own section below, not a JSON dump; hidden_items is a count with its own
     // row (PF-73)
     const keys = Object.keys(stated).filter(
-      (k) => k !== "wearers" && k !== "hidden_items" && stated[k]?.source === "stated",
+      (k) =>
+        k !== "wearers" && k !== "hidden_items" && k !== "aspects" && stated[k]?.source === "stated",
     );
     const hiddenCount = stated.hidden_items?.count ?? 0;
     if (!keys.length && !hiddenCount) told.append(el("li", t("nothing_yet"), "item"));
@@ -549,6 +563,29 @@ export class BvPreferenceCentre extends Widget {
         ),
       );
     }
+    if (withAspects) {
+      const own = (k: string, en: string) => {
+        const v = t(k);
+        return v === k ? en : v;
+      };
+      const statedAspects = stated.aspects?.value;
+      const clearAspect = prefs.clear as (o?: { source?: string; aspect?: string }) => Promise<unknown>;
+      const block = aspectView({
+        aspects: (doc?.aspects ?? null) as Record<string, AspectEntry> | null,
+        affinities: (doc?.affinities ?? null) as Record<string, AffinityEntry> | null,
+        stated:
+          statedAspects && typeof statedAspects === "object"
+            ? (statedAspects as Record<string, unknown>)
+            : null,
+        el,
+        button,
+        text: own,
+        correct: (key, value) => prefs.set({ aspects: { [key]: value } }),
+        undo: (key) => clearAspect({ aspect: key }),
+        refresh: () => this.render(sdk),
+      });
+      if (block) root.append(block);
+    }
     if (this.getAttribute("consent") !== "off") {
       const section = await this.consentSection(sdk, t, lang, el, () => this.render(sdk));
       if (section) root.append(section);
@@ -586,7 +623,7 @@ export class BvPreferenceCentre extends Widget {
     actions.append(
       " ",
       button(t("download"), async () => {
-        const data = { profile: await sdk.profile?.().catch(() => null), preferences: stored };
+        const data = { profile: await sdk.profile?.({ include }).catch(() => null), preferences: stored };
         const a = el("a") as HTMLAnchorElement;
         a.href = URL.createObjectURL(
           new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
