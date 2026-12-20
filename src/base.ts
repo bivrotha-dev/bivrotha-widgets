@@ -426,6 +426,7 @@ export abstract class RecommendWidget extends Widget {
     strategy: undefined,
     variant: undefined,
     searchId: undefined,
+    catalog: undefined,
   };
   private stopShown?: () => void;
 
