@@ -429,3 +429,61 @@ test("the query and search-id attributes are sent, and the shown and clicked eve
   });
   vi.unstubAllGlobals();
 });
+
+// RC-85: a slot bound to an experiment sends $exposure once per answer, for every arm; the arm
+// that shows nothing renders nothing and sends no recommendation_shown.
+test("$exposure is sent once per answer, also for the arm that shows nothing (RC-85)", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const exposure = { flagKey: "home-recs", exposed: true };
+  const rec = { recId: "r1", strategy: "for_you", slot: "home", ...exposure };
+  const withItems = Object.assign([{ id: "1", title: "One", ...rec }], { ...rec, variant: "treatment" });
+  const track = vi.fn();
+  mount(`<bv-recommended slot-id="home"></bv-recommended>`, {
+    features: async () => ({}),
+    recommend: async () => withItems,
+    track,
+  });
+  await tick();
+  const exposures = track.mock.calls.filter(([n]) => n === "$exposure");
+  expect(exposures).toEqual([["$exposure", { flag: "home-recs", variant: "treatment" }]]);
+  expect(track.mock.calls.some(([n]) => n === "recommendation_shown")).toBe(true);
+
+  document.body.innerHTML = "";
+  const none = Object.assign([], {
+    recId: "r2",
+    strategy: "none",
+    slot: "home",
+    variant: "holdout",
+    ...exposure,
+  });
+  const track2 = vi.fn();
+  const el = mount(`<bv-rail heading="Next">fallback</bv-rail>`, {
+    features: async () => ({}),
+    recommend: async () => none,
+    track: track2,
+  });
+  await tick();
+  expect(track2.mock.calls).toEqual([["$exposure", { flag: "home-recs", variant: "holdout" }]]);
+  expect(el.textContent).toBe("fallback"); // nothing rendered: the page keeps what it had
+  vi.unstubAllGlobals();
+});
+
+test("no $exposure for a subject that was not assigned, or a slot without an experiment", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const track = vi.fn();
+  const base = { recId: "r3", strategy: "for_you", slot: "home" };
+  const items = [{ id: "1", title: "One", ...base }];
+  mount(`<bv-recommended slot-id="home"></bv-recommended>`, {
+    features: async () => ({}),
+    recommend: async () => Object.assign([...items], { ...base, flagKey: "f", variant: "a", exposed: false }),
+    track,
+  });
+  mount(`<bv-recommended slot-id="plain"></bv-recommended>`, {
+    features: async () => ({}),
+    recommend: async () => Object.assign([...items], base),
+    track,
+  });
+  await tick();
+  expect(track.mock.calls.some(([n]) => n === "$exposure")).toBe(false);
+  vi.unstubAllGlobals();
+});

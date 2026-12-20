@@ -43,6 +43,9 @@ export type Recs = Item[] & {
   strategy?: string | undefined;
   slot?: string | undefined;
   variant?: string | undefined;
+  /** The experiment flag a slot is bound to, and whether the subject was really assigned (RC-85). */
+  flagKey?: string | undefined;
+  exposed?: boolean | undefined;
   personalized?: boolean | undefined;
   fallback?: string | undefined;
   searchId?: string | undefined;
@@ -113,6 +116,17 @@ export const feedback = (items: Recs, slot: string | undefined): Feedback => {
     searchId: items.searchId ?? first?.searchId,
   };
 };
+
+/**
+ * Sends `$exposure {flag, variant}` once per answer of a slot bound to an experiment, whichever
+ * arm the subject is in and whether or not it has items (RC-85): the arm that shows nothing
+ * (strategy none) is counted only by it, so the experiment readout compares a rail with no rail.
+ * Only a really assigned subject (`exposed`) sends it.
+ */
+export function reportExposure(items: Recs, sdk: Sdk): void {
+  if (!sdk.track || !items.exposed || !items.flagKey || !items.variant) return;
+  sdk.track("$exposure", { flag: items.flagKey, variant: items.variant });
+}
 
 /**
  * Reports `recommendation_shown` when the first item is at least half visible (immediately, with
@@ -375,7 +389,8 @@ export abstract class RecommendWidget extends Widget {
     this.stopShown?.();
     this.items = [...recs];
     this.meta = feedback(recs, req.slot);
-    if (!recs.length) {
+    reportExposure(recs, sdk);
+    if (!recs.length) { // nothing to render and no recommendation_shown: the show-nothing arm
       this.restore();
       this.dataset.state = "empty";
       this.emit("bv:empty", { slot: this.meta.slot, fallback: recs.fallback });
