@@ -12,7 +12,7 @@ import { define, type Sdk, Widget } from "./base";
  * skipped with a console warning; aspects that need explicit consent are skipped unless
  * `explicit-consent="<category>"` names the category the visitor agreed to. Fires
  * `bv-aspect-form:saved` with `{ values }`. Attributes: `keys`, `locale`, `api` (origin of the
- * Bivrotha app; default the deployment's configured host), `heading`, `submit-label`. Themeable with
+ * Bivrotha app; default https://app.bivrotha.com), `heading`, `submit-label`. Themeable with
  * CSS custom properties (--bv-af-gap, --bv-af-border, --bv-af-accent) and `part` names (form, heading,
  * field, label, hint, input, button, status). DOM APIs only (no innerHTML): every value is text.
  */
@@ -43,15 +43,6 @@ export function askable(items: Question[], explicit: string | null): Question[] 
   });
 }
 
-function hostOf(sdk: Sdk): string {
-  try {
-    const h = sdk.config?.().rightsPortal;
-    return h && /^https:\/\//.test(h) ? h : DEFAULT_API;
-  } catch {
-    return DEFAULT_API; // config() before init
-  }
-}
-
 type Control = { read(): unknown; set(v: unknown): void };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -65,7 +56,7 @@ export class BvAspectForm extends Widget {
       .filter(Boolean);
     if (!keys.length) throw new Error("keys is required");
     const n = this.seq;
-    const api = (this.getAttribute("api") ?? hostOf(sdk)).replace(/\/$/, "");
+    const api = (this.getAttribute("api") ?? DEFAULT_API).replace(/\/$/, "");
     const q = new URLSearchParams({ keys: keys.join(",") });
     const locale = this.getAttribute("locale");
     if (locale) q.set("locale", locale);
