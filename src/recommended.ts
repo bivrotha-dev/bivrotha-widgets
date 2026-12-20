@@ -8,6 +8,7 @@ import {
   type Recs,
   type Sdk,
 } from "./base";
+import { ANCHOR_ATTRIBUTES, anchorOpts } from "./rc-p24-anchors";
 import { FALLBACK_ATTRIBUTES, fallbackOpts } from "./recommend-options";
 import { PAGING_ATTRIBUTES, pagedSdk, pagingOpts, startPaging } from "./recommend-paging";
 
@@ -38,6 +39,7 @@ export class BvRecommended extends RecommendWidget {
   static observedAttributes = [
     ...RecommendWidget.observedAttributes,
     ...FALLBACK_ATTRIBUTES,
+    ...ANCHOR_ATTRIBUTES,
     ...PAGING_ATTRIBUTES,
     "embed-token",
     "embed-key",
@@ -76,7 +78,7 @@ export class BvRecommended extends RecommendWidget {
   protected override async render(sdk: Sdk): Promise<void> {
     this.stopPaging?.();
     const n = this.seq;
-    const opts = { ...fallbackOpts(this), ...pagingOpts(this) };
+    const opts = { ...fallbackOpts(this), ...anchorOpts(this), ...pagingOpts(this) };
     const paged = pagedSdk(sdk, opts);
     await super.render(paged.sdk);
     const first = paged.last();
