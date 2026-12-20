@@ -1,4 +1,5 @@
 import { renderTemplate } from "@bivrotha/sdk/template";
+import { itemHref } from "./mk-p46-offer-link";
 import { exploredIds } from "./rc-p23-explored";
 import { dropBadge, formatDisplayPrice } from "./rc-p9-display";
 import { levelOfItem } from "./signal-level";
@@ -79,6 +80,8 @@ export interface Item {
   id: string;
   title?: string;
   url?: string;
+  /** The listing a `filters.channels` answer matched (MK-72); cards link to its url. */
+  offer?: { url?: string; price?: number; currency?: string; channel?: string };
   image?: string;
   /** Every image of the item (RC-30); `hover-image` on the widget swaps to the second on hover or focus. */
   images?: string[];
@@ -349,7 +352,7 @@ function builtInCards(items: Item[], hover = false): HTMLUListElement {
     li.dataset.position = String(position);
     const a = document.createElement("a");
     a.className = "bv-link";
-    const href = safeUrl(it.url);
+    const href = safeUrl(itemHref(it));
     if (href) a.href = href;
     const img = safeUrl(it.image);
     if (img) {
