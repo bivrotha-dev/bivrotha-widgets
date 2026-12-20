@@ -435,6 +435,7 @@ export abstract class RecommendWidget extends Widget {
     "locale",
     "limit",
     "fields",
+    "hover-image",
   ];
   protected abstract readonly defaultLimit: number;
   private card?: HTMLTemplateElement | undefined;
