@@ -39,7 +39,10 @@ export function levelSdk(sdk: Sdk): Sdk {
           return last;
         };
       if (key === "track" && target.track)
-        return (name: string, props?: Record<string, unknown>, opts?: TrackOpts) => {
+        return (...args: [string, Record<string, unknown>?, TrackOpts?]) => {
+          const [name, props, opts] = args;
+          // system events ($exposure) are the SDK's own: forwarded exactly as called
+          if (name.startsWith("$")) return target.track?.(...args);
           const shown = name === "recommendation_shown";
           const item =
             name === "recommendation_clicked" || name === "recommendation_converted"
@@ -51,9 +54,7 @@ export function levelSdk(sdk: Sdk): Sdk {
                 ? answerLevel(last)
                 : itemLevel(item)
               : undefined;
-          const sent = level ? { ...props, level } : props;
-          // no third argument unless the caller gave one: a spy sees exactly the caller's arguments
-          return opts === undefined ? target.track?.(name, sent) : target.track?.(name, sent, opts);
+          return target.track?.(name, level ? { ...props, level } : props, opts);
         };
       const v = Reflect.get(target, key, target) as unknown;
       return typeof v === "function" ? v.bind(target) : v;

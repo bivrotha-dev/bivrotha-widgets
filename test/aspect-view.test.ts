@@ -179,5 +179,6 @@ test("'Correct it' on an enum aspect writes the chosen member", async () => {
   select.dispatchEvent(new Event("change"));
   dialog.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
   await tick();
-  expect(set).toHaveBeenCalledWith({ aspects: { "apparel.top_size_alpha": "l" } });
+  // a value is stated under the aspect key itself (PF-71); only null and a refused key use the `aspects` map
+  expect(set).toHaveBeenCalledWith({ "apparel.top_size_alpha": "l" });
 });
