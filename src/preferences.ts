@@ -472,6 +472,8 @@ export class BvPreferenceCentre extends Widget {
         source: string;
         count?: number;
         entries?: { value: string; expiresAt: string | null }[];
+        /** PF-71: the aspect this preference is the stated value of. */
+        aspect?: string;
       }
     >;
     const interests = ((doc?.interests ?? []) as { node: string; source: string }[]).slice(0, 10);
@@ -526,6 +528,14 @@ export class BvPreferenceCentre extends Widget {
         stated[k]?.source === "stated",
     );
     const hiddenCount = stated.hidden_items?.count ?? 0;
+    // PF-71: a stated preference that is an aspect is listed once, here, under the aspect's label
+    const aspectDoc = (doc?.aspects ?? null) as Record<string, AspectEntry> | null;
+    const toldAspects = new Set(
+      keys.flatMap((k) => {
+        const a = stated[k]?.aspect;
+        return a ? [a] : [];
+      }),
+    );
     if (!keys.length && !hiddenCount) told.append(el("li", t("nothing_yet"), "item"));
     if (hiddenCount) {
       const li = el("li", `${hiddenCount} hidden ${hiddenCount === 1 ? "item" : "items"} `, "item");
@@ -549,7 +559,8 @@ export class BvPreferenceCentre extends Widget {
     for (const g of shown) {
       if (g.group) told.append(el("li", g.group, "group"));
       for (const k of g.keys) {
-        const text = labelOf(defs[k], k, locale);
+        const aspectName = aspectDoc?.[stated[k]?.aspect ?? ""]?.label;
+        const text = !defs[k]?.label && aspectName ? aspectName : labelOf(defs[k], k, locale);
         const li = el("li", `${text}: ${valueText(k)} `, "item");
         li.append(button(t("remove", { item: text }), () => prefs.set({ [k]: null })));
         told.append(li);
@@ -580,7 +591,9 @@ export class BvPreferenceCentre extends Widget {
         aspect?: string;
       }) => Promise<unknown>;
       const block = aspectView({
-        aspects: (doc?.aspects ?? null) as Record<string, AspectEntry> | null,
+        aspects: aspectDoc
+          ? Object.fromEntries(Object.entries(aspectDoc).filter(([k]) => !toldAspects.has(k)))
+          : null,
         affinities: (doc?.affinities ?? null) as Record<string, AffinityEntry> | null,
         stated:
           statedAspects && typeof statedAspects === "object"
@@ -589,7 +602,17 @@ export class BvPreferenceCentre extends Widget {
         el,
         button,
         text: own,
-        correct: (key, value) => prefs.set({ aspects: { [key]: value } }),
+        // A value is stated under the aspect key (one record with the preference, PF-71); null
+        // (unknown) and an aspect that is not declarable (422) go through the `aspects` map.
+        correct: async (key, value) => {
+          const viaMap = () => prefs.set({ aspects: { [key]: value } });
+          if (value === null) return viaMap();
+          try {
+            return (await prefs.set({ [key]: value })) ?? (await viaMap());
+          } catch {
+            return viaMap();
+          }
+        },
         undo: (key) => clearAspect({ aspect: key }),
         refresh: () => this.render(sdk),
       });
