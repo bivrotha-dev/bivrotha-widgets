@@ -57,7 +57,7 @@ export class BvRecommended extends RecommendWidget {
     "embed-endpoint",
   ];
   protected readonly defaultLimit = 6;
-  private pageCard?: HTMLTemplateElement;
+  private pageCard?: HTMLTemplateElement | undefined;
   private stopPaging?: () => void;
   private embedded?: Sdk;
   private embeddedWith = "";
