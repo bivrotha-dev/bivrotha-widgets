@@ -32,13 +32,73 @@ export function inLanguage(
   return by(tag) ?? by(tag.split("-")[0] ?? "") ?? (fallback || "");
 }
 
-/** The label of a key: its translation, else `label`, else the key with underscores as spaces. */
+/** Labels of the standard owner-list keys (RC-53), by language, for a key the org has not defined. */
+const STANDARD_LABELS: Record<string, Record<string, string>> = {
+  hidden_owners: {
+    en: "Hidden sellers",
+    es: "Vendedores ocultos",
+    fr: "Vendeurs masqués",
+    de: "Ausgeblendete Verkäufer",
+    it: "Venditori nascosti",
+    pt: "Vendedores ocultos",
+    nl: "Verborgen verkopers",
+    pl: "Ukryci sprzedawcy",
+    sv: "Dolda säljare",
+    ja: "非表示の出品者",
+  },
+  followed_owners: {
+    en: "Followed sellers",
+    es: "Vendedores que sigues",
+    fr: "Vendeurs suivis",
+    de: "Gefolgte Verkäufer",
+    it: "Venditori seguiti",
+    pt: "Vendedores seguidos",
+    nl: "Gevolgde verkopers",
+    pl: "Obserwowani sprzedawcy",
+    sv: "Följda säljare",
+    ja: "フォロー中の出品者",
+  },
+  followed_brands: {
+    en: "Followed brands",
+    es: "Marcas que sigues",
+    fr: "Marques suivies",
+    de: "Gefolgte Marken",
+    it: "Marchi seguiti",
+    pt: "Marcas seguidas",
+    nl: "Gevolgde merken",
+    pl: "Obserwowane marki",
+    sv: "Följda varumärken",
+    ja: "フォロー中のブランド",
+  },
+  followed_categories: {
+    en: "Followed categories",
+    es: "Categorías que sigues",
+    fr: "Catégories suivies",
+    de: "Gefolgte Kategorien",
+    it: "Categorie seguite",
+    pt: "Categorias seguidas",
+    nl: "Gevolgde categorieën",
+    pl: "Obserwowane kategorie",
+    sv: "Följda kategorier",
+    ja: "フォロー中のカテゴリ",
+  },
+};
+
+/**
+ * The label of a key: its translation, else `label`, else the built-in label of a standard
+ * owner-list key, else the key with underscores as spaces.
+ */
 export function labelOf(
   def: PreferenceDefinition | undefined,
   key: string,
   locale: string,
 ): string {
-  return inLanguage(def?.labels, def?.label, locale) || key.replaceAll("_", " ");
+  return (
+    inLanguage(def?.labels, def?.label, locale) ||
+    inLanguage(STANDARD_LABELS[key], undefined, locale) ||
+    inLanguage(STANDARD_LABELS[key], undefined, "en") ||
+    key.replaceAll("_", " ")
+  );
 }
 
 /** Keys in display order: ungrouped first, then each group by name; within one, by order then key. */

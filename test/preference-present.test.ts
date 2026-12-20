@@ -10,6 +10,8 @@ test("the label is the translation, the label, then the key", () => {
   expect(labelOf(defs.fit, "fit", "de-AT")).toBe("Passform");
   expect(labelOf(defs.fit, "fit", "fr")).toBe("Fit");
   expect(labelOf(undefined, "paused_until", "en")).toBe("paused until");
+  expect(labelOf(undefined, "hidden_owners", "de-AT")).toBe("Ausgeblendete Verkäufer");
+  expect(labelOf(undefined, "followed_brands", "xx")).toBe("Followed brands");
 });
 
 test("ungrouped keys first, groups by name, then order and key", () => {
