@@ -1,4 +1,4 @@
-import { define, type Recs, type RecommendOpts, type Sdk, Widget } from "./base";
+import { define, type RecommendOpts, type Recs, type Sdk, Widget } from "./base";
 
 /** What the group needs of the SDK beyond `Sdk`: the batch call, present in the SDKs that have it (RC-48). */
 export type BatchSdk = Sdk & {
@@ -100,8 +100,9 @@ export class BvRecommendedGroup extends Widget {
   private watch?: MutationObserver;
   private batcher?: Batcher;
 
-  private rails = (root: ParentNode = this) =>
-    [...root.querySelectorAll<HTMLElement & { sdk?: Sdk }>("bv-recommended, bv-rail")];
+  private rails = (root: ParentNode = this) => [
+    ...root.querySelectorAll<HTMLElement & { sdk?: Sdk }>("bv-recommended, bv-rail"),
+  ];
 
   protected async render(sdk: Sdk) {
     this.batcher = new Batcher(sdk as BatchSdk, this.hasAttribute("dedupe"));
@@ -114,7 +115,9 @@ export class BvRecommendedGroup extends Widget {
         for (const rec of records)
           for (const n of rec.addedNodes) {
             if (!(n instanceof HTMLElement)) continue;
-            const added = n.matches("bv-recommended, bv-rail") ? [n, ...this.rails(n)] : this.rails(n);
+            const added = n.matches("bv-recommended, bv-rail")
+              ? [n, ...this.rails(n)]
+              : this.rails(n);
             for (const r of added as Array<HTMLElement & { sdk?: Sdk; refresh?: () => void }>) {
               r.sdk = this.batcher?.asSdk() ?? wired;
               void r.refresh?.();

@@ -1,7 +1,7 @@
 import { define, type Sdk, Widget } from "./base";
 import { arrange, definitionMap, labelOf, showLines } from "./preference-present";
-import { type WearersApi, wearerRows, wearersSection } from "./wearers";
 import catalogue from "./preference-strings.json";
+import { type WearersApi, wearerRows, wearersSection } from "./wearers";
 
 /**
  * <bv-preference-centre heading="What we know about you">
@@ -493,7 +493,9 @@ export class BvPreferenceCentre extends Widget {
       (stored as { definitions?: Parameters<typeof definitionMap>[0] } | null)?.definitions,
     );
     // the tag when the page names one, else the browser's: a German browser reads Passform
-    const locale = this.getAttribute("lang") || (typeof navigator === "undefined" ? "en" : navigator.language || "en");
+    const locale =
+      this.getAttribute("lang") ||
+      (typeof navigator === "undefined" ? "en" : navigator.language || "en");
 
     const root = el("section");
     root.setAttribute("lang", lang);
@@ -518,10 +520,13 @@ export class BvPreferenceCentre extends Widget {
     // PF-75: an entry that expires reads "Zeta (until 31 Jan 2027)"
     const valueText = (k: string) => {
       const e = stated[k]?.entries;
-      if (!e?.some((x) => x.expiresAt)) return showLines(defs[k], stated[k]?.value, locale).join("; ");
+      if (!e?.some((x) => x.expiresAt))
+        return showLines(defs[k], stated[k]?.value, locale).join("; ");
       return e
         .map((x) =>
-          x.expiresAt ? `${x.value} (until ${new Date(x.expiresAt).toLocaleDateString()})` : x.value,
+          x.expiresAt
+            ? `${x.value} (until ${new Date(x.expiresAt).toLocaleDateString()})`
+            : x.value,
         )
         .join(", ");
     };

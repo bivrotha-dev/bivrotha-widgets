@@ -19,8 +19,18 @@ const q = (key: string, input: string | null, over: Record<string, unknown> = {}
   ...over,
 });
 const items = [
-  q("a.fit", "select", { options: [{ value: "x", label: "X" }, { value: "y", label: "Y" }] }),
-  q("a.tags", "multiselect", { options: [{ value: "p", label: "P" }, { value: "q", label: "Q" }] }),
+  q("a.fit", "select", {
+    options: [
+      { value: "x", label: "X" },
+      { value: "y", label: "Y" },
+    ],
+  }),
+  q("a.tags", "multiselect", {
+    options: [
+      { value: "p", label: "P" },
+      { value: "q", label: "Q" },
+    ],
+  }),
   q("a.age", "number", { min: 0, max: 120, step: 1, unit: "years" }),
   q("a.ok", "checkbox"),
   q("a.when", "date"),
@@ -95,7 +105,10 @@ test("draws one labelled native control per aspect, prefilled, and saves only wh
 
 test("an explicit-consent aspect is drawn once the page names its category", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
-  const { el } = mount({ features: async () => ({}), recommend: async () => [], trait: vi.fn() }, 'explicit-consent="religion"');
+  const { el } = mount(
+    { features: async () => ({}), recommend: async () => [], trait: vi.fn() },
+    'explicit-consent="religion"',
+  );
   await tick();
   await tick();
   expect(el.querySelector('[name="a.faith"]')).not.toBeNull();

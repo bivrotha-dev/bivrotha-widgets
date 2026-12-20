@@ -39,7 +39,11 @@ export function askable(items: Question[], explicit: string | null): Question[] 
       console.warn(`bv-aspect-form: ${q.key} cannot be asked and is skipped`);
       return false;
     }
-    return !q.consent.explicit || q.consent.explicit === `explicit:${explicit}` || q.consent.explicit === explicit;
+    return (
+      !q.consent.explicit ||
+      q.consent.explicit === `explicit:${explicit}` ||
+      q.consent.explicit === explicit
+    );
   });
 }
 
@@ -65,7 +69,10 @@ export class BvAspectForm extends Widget {
       sdk.profile ? sdk.profile().catch(() => null) : Promise.resolve(null),
     ]);
     if (!res.ok) throw new Error(`questions ${res.status}`);
-    const items = askable(((await res.json()) as { items: Question[] }).items, this.getAttribute("explicit-consent"));
+    const items = askable(
+      ((await res.json()) as { items: Question[] }).items,
+      this.getAttribute("explicit-consent"),
+    );
     if (n !== this.seq) return;
     if (!items.length) {
       this.restore();
@@ -129,7 +136,10 @@ export class BvAspectForm extends Widget {
             s.append(opt);
           }
           input = s;
-          control = { read: () => s.value || null, set: (v) => void (s.value = v == null ? "" : String(v)) };
+          control = {
+            read: () => s.value || null,
+            set: (v) => void (s.value = v == null ? "" : String(v)),
+          };
         } else {
           const t = el<HTMLInputElement>("input", undefined, "input");
           input = t;
@@ -146,8 +156,12 @@ export class BvAspectForm extends Widget {
               set: (v) => void (t.value = typeof v === "number" ? String(v) : ""),
             };
           } else {
-            t.type = it.input === "date" ? "date" : it.input === "datetime" ? "datetime-local" : "text";
-            control = { read: () => t.value || null, set: (v) => void (t.value = v == null ? "" : String(v)) };
+            t.type =
+              it.input === "date" ? "date" : it.input === "datetime" ? "datetime-local" : "text";
+            control = {
+              read: () => t.value || null,
+              set: (v) => void (t.value = v == null ? "" : String(v)),
+            };
           }
         }
         input.id = id;
@@ -164,7 +178,11 @@ export class BvAspectForm extends Widget {
 
     const status = el("p", undefined, "status");
     status.setAttribute("role", "status");
-    const submit = el<HTMLButtonElement>("button", this.getAttribute("submit-label") ?? "Save", "button");
+    const submit = el<HTMLButtonElement>(
+      "button",
+      this.getAttribute("submit-label") ?? "Save",
+      "button",
+    );
     submit.type = "submit";
     form.append(submit, status);
     form.addEventListener("submit", (e) => {

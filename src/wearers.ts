@@ -50,7 +50,11 @@ export function wearersSection(
       button(`Remove ${w.label}`, () =>
         api?.remove
           ? api.remove(w.id)
-          : setPref({ wearers: rows.filter((x) => x.id !== w.id).map(({ stale: _s, confidence: _c, ...x }) => x) }),
+          : setPref({
+              wearers: rows
+                .filter((x) => x.id !== w.id)
+                .map(({ stale: _s, confidence: _c, ...x }) => x),
+            }),
       ),
     );
     list.append(li);
