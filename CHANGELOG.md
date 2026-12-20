@@ -6,6 +6,7 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- `bv-recommended` reads `display-currency="EUR"` (sends `filters.displayCurrency`: each card's `displayPrice` is in that currency, indicative), `min-drop-percent="10"` and `within-days="60"` (the `price_dropped` filters). `show-drop` on `bv-recommended` or `bv-rail` puts a `-30%` badge (`bv-drop`, `data-bv-drop`) on a card whose item has a `dropPercent`; the built-in card shows `displayPrice` when the answer has one (RC-31, RC-32).
 - `bv-recommended` reads `paging` (loads the next page when the end of the list scrolls into view, one `recommendation_shown` per page) and `mix="for_you:0.6,newest:0.4"` (2 to 5 weighted strategies in one list; `recommendation_shown` is sent once per component, with that component's `itemIds` and strategy) (RC-50, RC-58).
 
 - `<bv-recommended-group dedupe>`: the `bv-recommended` and `bv-rail` elements inside it are answered by one `recommendBatch` call (one lookup for the group); with `dedupe` an item shows in the first rail that picks it. An SDK without `recommendBatch` is asked rail by rail. A rail that fails alone keeps its server-rendered content.

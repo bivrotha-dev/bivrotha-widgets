@@ -10,6 +10,7 @@ import {
 } from "./base";
 import { NETWORK_INTERESTS_ATTRIBUTES, networkInterestsSdk } from "./network-interests";
 import { ANCHOR_ATTRIBUTES, anchorOpts } from "./rc-p24-anchors";
+import { DISPLAY_ATTRIBUTES, displayOpts } from "./rc-p9-display";
 import { FALLBACK_ATTRIBUTES, fallbackOpts } from "./recommend-options";
 import { PAGING_ATTRIBUTES, pagedSdk, pagingOpts, startPaging } from "./recommend-paging";
 import { levelSdk } from "./signal-level";
@@ -31,6 +32,11 @@ import { levelSdk } from "./signal-level";
  * `recommendation_shown` once per component and sends each click with its item's own strategy
  * (RC-58).
  *
+ * `display-currency="EUR"` shows each card's price in that currency (`displayPrice`, indicative, from
+ * the daily reference rates; priceMin and priceMax are then amounts in it) and `min-drop-percent` and
+ * `within-days` narrow `price_dropped`; `show-drop` puts a `-30%` badge on a card whose item has a
+ * `dropPercent` (RC-31, RC-32). The request's filters replace a slot's own.
+ *
  * On a page of another site (MK-83): `<bv-recommended embed-key="bvp_..." embed-token="e1...."
  * slot-id="more-from-shop" strategy="similar" item-id="sku-1">` needs no SDK on the page and no
  * storage: it uses `@bivrotha/sdk/embed`, sends no id, and draws in a shadow root so the host
@@ -43,6 +49,7 @@ export class BvRecommended extends RecommendWidget {
     ...RecommendWidget.observedAttributes,
     ...FALLBACK_ATTRIBUTES,
     ...ANCHOR_ATTRIBUTES,
+    ...DISPLAY_ATTRIBUTES,
     ...PAGING_ATTRIBUTES,
     ...NETWORK_INTERESTS_ATTRIBUTES,
     "embed-token",
@@ -83,7 +90,12 @@ export class BvRecommended extends RecommendWidget {
     this.stopPaging?.();
     const n = this.seq;
     const sdk = networkInterestsSdk(plain, this); // network-interests="false": first-party signals only (RC-Q9)
-    const opts = { ...fallbackOpts(this), ...anchorOpts(this), ...pagingOpts(this) };
+    const opts = {
+      ...fallbackOpts(this),
+      ...anchorOpts(this),
+      ...displayOpts(this),
+      ...pagingOpts(this),
+    };
     const paged = pagedSdk(sdk, opts);
     await super.render(levelSdk(paged.sdk)); // reports the signal level of the answer (RC-60)
     const first = paged.last();

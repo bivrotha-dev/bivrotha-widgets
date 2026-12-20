@@ -1,5 +1,6 @@
 import { renderTemplate } from "@bivrotha/sdk/template";
 import { exploredIds } from "./rc-p23-explored";
+import { dropBadge, formatDisplayPrice } from "./rc-p9-display";
 import { levelOfItem } from "./signal-level";
 
 /** The recommend body the widgets send (the full body is in docs/recommendations.md). */
@@ -19,6 +20,8 @@ export interface RecommendOpts {
   limit?: number;
   /** Catalog fields to return (the `fields` attribute), so a card template can show them. */
   fields?: string[];
+  /** The request's filters: `displayCurrency`, `minDropPercent` and `withinDays` come from attributes (RC-31, RC-32). */
+  filters?: Record<string, unknown>;
   /** Stay inside one seller's items (the `owner` attribute). */
   scope?: { owner: string };
   /** Who is calling: the widgets send `widgets`, which the SDK sends on as `X-Bivrotha-Client: widgets/<version>`. */
@@ -382,6 +385,14 @@ function builtInCards(items: Item[], hover = false): HTMLUListElement {
     t.className = "bv-title";
     t.textContent = String(it.title ?? it.id);
     a.append(t);
+    // RC-31: with a display currency the price the visitor reads is in it (indicative, never a charge)
+    if (typeof it.displayPrice === "number") {
+      const p = document.createElement("span");
+      p.className = "bv-price";
+      p.setAttribute("data-bv-display-price", "");
+      p.textContent = formatDisplayPrice(it.displayPrice, it.displayCurrency);
+      a.append(p);
+    }
     li.append(a);
     ul.append(li);
   }
@@ -396,6 +407,8 @@ export interface CardOptions {
   dismissLabel?: string;
   /** `hover-image` (RC-30): the second image of the item shows while the card is hovered or focused. */
   hoverImage?: boolean;
+  /** `show-drop` (RC-32): a card whose item has a `dropPercent` carries a `-30%` badge. */
+  showDrop?: boolean;
 }
 
 /** Default label of a sponsored card. */
@@ -417,6 +430,9 @@ export function cardOptions(el: HTMLElement): CardOptions {
     !el.hasAttribute("embed-token");
   return {
     ...(el.hasAttribute("hover-image") ? { hoverImage: true } : {}),
+    ...(el.hasAttribute("show-drop") && el.getAttribute("show-drop")?.trim().toLowerCase() !== "false"
+      ? { showDrop: true }
+      : {}),
     ...(label ? { sponsoredLabel: label } : {}),
     ...(dismissible
       ? { dismissLabel: el.getAttribute("dismiss-label")?.trim() || DISMISS_LABEL }
@@ -436,6 +452,14 @@ function decorateCards(host: HTMLElement | ShadowRoot, items: Item[], o: CardOpt
       tag.className = "bv-sponsored";
       tag.setAttribute("data-bv-sponsored", "");
       tag.textContent = o.sponsoredLabel || reason || SPONSORED_LABEL;
+      card.prepend(tag);
+    }
+    const badge = o.showDrop ? dropBadge(it.dropPercent) : undefined;
+    if (badge && !card.querySelector("[data-bv-drop]")) {
+      const tag = document.createElement("span");
+      tag.className = "bv-drop";
+      tag.setAttribute("data-bv-drop", "");
+      tag.textContent = badge;
       card.prepend(tag);
     }
     if (o.dismissLabel && !card.querySelector("[data-bv-dismiss]")) {
@@ -480,6 +504,8 @@ const CSS = `:where(bv-recommended,bv-rail) .bv-list{list-style:none;margin:0;pa
 :where(bv-recommended,bv-rail) .bv-link{display:block;color:inherit;text-decoration:none}
 :where(bv-recommended,bv-rail) .bv-image{display:block;width:100%;aspect-ratio:var(--bv-image-ratio,1/1);object-fit:cover}
 :where(bv-recommended,bv-rail) .bv-sponsored{display:block;font-size:var(--bv-sponsored-size,.75em);opacity:.75}
+:where(bv-recommended,bv-rail) .bv-drop{display:inline-block;font-size:var(--bv-drop-size,.75em);font-weight:600}
+:where(bv-recommended,bv-rail) .bv-price{display:block}
 :where(bv-recommended,bv-rail) .bv-dismiss{cursor:pointer}`;
 // In a shadow root the host's tag is not part of the tree, so the rules of bv-recommended (the only
 // widget with an embed mode) lose their prefix.
