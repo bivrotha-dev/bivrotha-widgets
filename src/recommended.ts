@@ -8,6 +8,7 @@ import {
   type Recs,
   type Sdk,
 } from "./base";
+import { NETWORK_INTERESTS_ATTRIBUTES, networkInterestsSdk } from "./network-interests";
 import { ANCHOR_ATTRIBUTES, anchorOpts } from "./rc-p24-anchors";
 import { FALLBACK_ATTRIBUTES, fallbackOpts } from "./recommend-options";
 import { PAGING_ATTRIBUTES, pagedSdk, pagingOpts, startPaging } from "./recommend-paging";
@@ -43,6 +44,7 @@ export class BvRecommended extends RecommendWidget {
     ...FALLBACK_ATTRIBUTES,
     ...ANCHOR_ATTRIBUTES,
     ...PAGING_ATTRIBUTES,
+    ...NETWORK_INTERESTS_ATTRIBUTES,
     "embed-token",
     "embed-key",
     "embed-endpoint",
@@ -77,9 +79,10 @@ export class BvRecommended extends RecommendWidget {
     this.stopPaging?.();
   }
 
-  protected override async render(sdk: Sdk): Promise<void> {
+  protected override async render(plain: Sdk): Promise<void> {
     this.stopPaging?.();
     const n = this.seq;
+    const sdk = networkInterestsSdk(plain, this); // network-interests="false": first-party signals only (RC-Q9)
     const opts = { ...fallbackOpts(this), ...anchorOpts(this), ...pagingOpts(this) };
     const paged = pagedSdk(sdk, opts);
     await super.render(levelSdk(paged.sdk)); // reports the signal level of the answer (RC-60)
