@@ -30,6 +30,8 @@ export interface Sdk {
     set(values: Record<string, unknown>): Promise<Record<string, unknown> | null>;
     clear(o?: { source?: string }): Promise<Record<string, unknown> | null>;
   };
+  /** Present in the full SDK: the visitor's consent per purpose (what the site's own consent tool set). */
+  consent?(): Record<string, string>;
   /** Present in the full SDK: the remote config (`rightsPortal` is the deployment's rights host). */
   config?(): { rightsPortal?: string };
 }

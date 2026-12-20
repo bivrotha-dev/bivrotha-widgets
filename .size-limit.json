@@ -2,6 +2,6 @@
   { "name": "recommended-items", "path": "dist/recommended-items.js", "limit": "6 KB", "gzip": true },
   { "name": "personalised-hero", "path": "dist/personalised-hero.js", "limit": "6 KB", "gzip": true },
   { "name": "content-rail", "path": "dist/content-rail.js", "limit": "6 KB", "gzip": true },
-  { "name": "preference-centre", "path": "dist/preference-centre.js", "limit": "6 KB", "gzip": true },
-  { "name": "index", "path": "dist/index.js", "limit": "12 KB", "gzip": true }
+  { "name": "preference-centre", "path": "dist/preference-centre.js", "limit": "9 KB", "gzip": true },
+  { "name": "index", "path": "dist/index.js", "limit": "15 KB", "gzip": true }
 ]

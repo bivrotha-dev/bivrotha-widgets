@@ -1,6 +1,7 @@
 import { define, type Sdk, Widget } from "./base";
 import { arrange, definitionMap, labelOf, showLines } from "./preference-present";
 import { type WearersApi, wearerRows, wearersSection } from "./wearers";
+import catalogue from "./preference-strings.json";
 
 /**
  * <bv-preference-centre heading="What we know about you">
@@ -28,6 +29,21 @@ import { type WearersApi, wearerRows, wearersSection } from "./wearers";
  * CUR`, a band per category and an object list one line per entry. Without definitions the key
  * with underscores as spaces is the label.
  * DOM APIs only (no innerHTML): every value is text.
+ *
+ * Language (CS-50): `lang` (default the page's `<html lang>`) picks one of en, es, fr, de, it, pt, nl,
+ * pl, sv, ja (`fr-CA` reads as `fr`; anything else is English). The `strings` property rewords or
+ * translates any text: `{ title: "..." }` for the language in use, or `{ fr: { title: "..." } }` per
+ * language (including languages that are not built in). Purpose names come from the same table;
+ * `purposeLabels` (`{ fr: { advertising: { name, description } } }`) replaces them.
+ *
+ * Consent (CS-50): a "Your consent choices" section, on unless `consent="off"`. It shows what the SDK
+ * knows of the visitor's consent and a "Manage consent" button that fires the cancelable DOM event
+ * `bv-consent-open` (and calls the `onConsentOpen` property) so the site opens its own consent tool.
+ * With `view-token` (a token from POST /api/v1/rights/view-token, which the page takes from its URL
+ * fragment) the section reads the site's answers from the portal and, when the org lets people
+ * switch purposes there, shows one switch per purpose that writes through
+ * PUT /api/v1/rights/preferences/consent; an org that hands consent to its own tool gets the
+ * button instead, and one that hides it gets no section.
  */
 // The public site host serves the rights portal (/rights, /preferences, /api/v1/rights/*); the
 // same app also answers on app.bivrotha.com, the management API host.
@@ -247,10 +263,189 @@ function messagesSection(
   return sec;
 }
 
+type Texts = Record<string, string>;
+const BUILTIN = catalogue as Record<string, Texts>;
+/** `strings` as the page gives it: one table for the language in use, or one per language. */
+export type Overrides = Texts | Record<string, Texts>;
+export type PurposeLabels = Record<string, Record<string, { name: string; description?: string }>>;
+
+const lower = (o: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => [k.toLowerCase(), v]));
+
+/** The built-in language for a tag: `fr-CA` is `fr`; unknown or missing is `en`. */
+export function languageOf(tag: string | null | undefined): string {
+  const t = (tag ?? "").toLowerCase();
+  const own = lower(BUILTIN);
+  return t in own ? t : (t.split("-")[0] as string) in own ? (t.split("-")[0] as string) : "en";
+}
+
+/**
+ * The text function of a language: the page's own wording first (`overrides`: a flat table, or one
+ * per language), then the built-in table, then English. `{item}` is filled from `vars`.
+ */
+export function textsOf(
+  lang: string,
+  overrides: Overrides | undefined,
+): (key: string, vars?: Record<string, string>) => string {
+  const o = (overrides ?? {}) as Record<string, string | Texts>;
+  const nested = Object.values(o).some((v) => typeof v === "object");
+  const per = nested ? (lower(o) as Record<string, Texts>) : {};
+  const mine: Texts = nested
+    ? { ...per[lang.toLowerCase().split("-")[0] ?? ""], ...per[lang.toLowerCase()] }
+    : (o as Texts);
+  return (key, vars = {}) =>
+    (mine[key] ?? BUILTIN[languageOf(lang)]?.[key] ?? BUILTIN.en?.[key] ?? key).replace(
+      /\{(\w+)\}/g,
+      (m, k: string) => vars[k] ?? m,
+    );
+}
+
+interface ConsentBlock {
+  mode: "toggles" | "handoff" | "hidden";
+  purposes: { purpose: string; granted: boolean }[];
+  handoffUrl: string | null;
+}
+/** The purposes the section lists when only the SDK's own consent state is known. */
+const PURPOSES = [
+  "personalization",
+  "analytics",
+  "advertising",
+  "recommendations",
+  "measurement",
+  "research",
+  "clean_room",
+];
+
 export class BvPreferenceCentre extends Widget {
+  static observedAttributes = ["lang", "consent", "view-token"];
+  /** Rewording or translation of any text (see the class comment). */
+  strings?: Overrides;
+  /** Per-language purpose names and descriptions. */
+  purposeLabels?: PurposeLabels;
+  /** Called when the visitor asks to manage consent; the `bv-consent-open` event is fired too. */
+  onConsentOpen?: () => void;
+
+  /** What the portal holds of this visitor's consent for the site the token is for; null when unreachable. */
+  private async portalConsent(
+    portal: string,
+    token: string,
+  ): Promise<{ site: string; consent: ConsentBlock } | null> {
+    try {
+      const r = await fetch(`${portal.replace(/\/$/, "")}/api/v1/rights/preferences`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      if (!r.ok) return null;
+      const v = (await r.json()) as { sites?: { site: string; consent?: ConsentBlock | null }[] };
+      const s = v.sites?.[0];
+      return s?.consent ? { site: s.site, consent: s.consent } : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The consent section (CS-50); null when the org hides it. */
+  private async consentSection(
+    sdk: Sdk,
+    t: (key: string, vars?: Record<string, string>) => string,
+    lang: string,
+    el: (tag: string, text?: string, part?: string) => HTMLElement,
+    refresh: () => Promise<unknown>,
+  ): Promise<HTMLElement | null> {
+    const token = this.getAttribute("view-token");
+    const portal = portalOf(this.getAttribute("portal"), sdk);
+    const remote =
+      token && /^https:\/\//.test(portal) ? await this.portalConsent(portal, token) : null;
+    let block: ConsentBlock;
+    if (remote) block = remote.consent;
+    else {
+      // only the visitor's own consent state is known: show it and let the site's tool change it
+      const state = sdk.consent?.() ?? {};
+      block = {
+        mode: "handoff",
+        handoffUrl: null,
+        purposes: PURPOSES.filter((p) => state[p] === "granted" || state[p] === "denied").map(
+          (purpose) => ({ purpose, granted: state[purpose] === "granted" }),
+        ),
+      };
+    }
+    if (block.mode === "hidden") return null;
+    const labels = lower((this.purposeLabels ?? {}) as Record<string, unknown>) as PurposeLabels;
+    const label = (purpose: string) =>
+      (labels[lang.toLowerCase()] ?? labels[lang.toLowerCase().split("-")[0] ?? ""])?.[purpose] ?? {
+        name: t(`purpose_${purpose}`),
+      };
+    const sec = el("section", undefined, "consent");
+    sec.append(el("h4", t("consent_heading")));
+    if (block.mode === "toggles" && remote && token) {
+      const list = el("ul", undefined, "list");
+      for (const c of block.purposes) {
+        const li = el("li", undefined, "item");
+        const row = el("label");
+        const box = el("input") as HTMLInputElement;
+        box.type = "checkbox";
+        box.checked = c.granted;
+        box.addEventListener("change", async () => {
+          box.disabled = true;
+          try {
+            const r = await fetch(
+              `${portal.replace(/\/$/, "")}/api/v1/rights/preferences/consent`,
+              {
+                method: "PUT",
+                headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+                body: JSON.stringify({ site: remote.site, purposes: { [c.purpose]: box.checked } }),
+              },
+            );
+            if (!r.ok) throw new Error(String(r.status));
+            this.dataset.consent = "saved";
+            await refresh();
+          } catch {
+            box.checked = !box.checked;
+            this.dataset.state = "error";
+            box.disabled = false;
+          }
+        });
+        row.append(box, ` ${label(c.purpose).name}`);
+        li.append(row);
+        const d = label(c.purpose).description;
+        if (d) li.append(el("p", d));
+        list.append(li);
+      }
+      sec.append(list);
+      return sec;
+    }
+    if (block.mode === "handoff" && block.purposes.length) {
+      const list = el("ul", undefined, "list");
+      for (const c of block.purposes) {
+        const state = c.granted ? "✓" : "✗";
+        list.append(el("li", `${label(c.purpose).name}: ${state}`, "item"));
+      }
+      sec.append(list);
+    }
+    const open = (e?: Event) => {
+      const ev = this.emit("bv-consent-open", { handoffUrl: block.handoffUrl }, true);
+      this.onConsentOpen?.();
+      if (ev.defaultPrevented || this.onConsentOpen) e?.preventDefault();
+    };
+    if (block.handoffUrl && /^https:\/\//.test(block.handoffUrl)) {
+      const a = el("a", t("consent_manage"), "link") as HTMLAnchorElement;
+      a.href = block.handoffUrl;
+      a.addEventListener("click", open);
+      sec.append(a);
+    } else {
+      const b = el("button", t("consent_manage"), "button") as HTMLButtonElement;
+      b.type = "button";
+      b.addEventListener("click", () => open());
+      sec.append(b);
+    }
+    return sec;
+  }
+
   protected async render(sdk: Sdk) {
     if (!sdk.preferences) throw new Error("the full SDK is required");
     const prefs = sdk.preferences;
+    // the tag as written, so an org's own strings for a language that is not built in still apply
+    const lang = this.getAttribute("lang") || document.documentElement.lang || "en";
+    const t = textsOf(lang, this.strings);
     const tp = prefs as Sdk["preferences"] & TopicPrefs;
     const [stored, doc, registry] = await Promise.all([
       prefs.get({ definitions: true }),
@@ -297,13 +492,16 @@ export class BvPreferenceCentre extends Widget {
     const defs = definitionMap(
       (stored as { definitions?: Parameters<typeof definitionMap>[0] } | null)?.definitions,
     );
-    const locale = typeof navigator === "undefined" ? "en" : navigator.language || "en";
+    // the tag when the page names one, else the browser's: a German browser reads Passform
+    const locale = this.getAttribute("lang") || (typeof navigator === "undefined" ? "en" : navigator.language || "en");
 
     const root = el("section");
-    root.setAttribute("aria-label", this.getAttribute("heading") ?? "Your preferences");
-    root.append(el("h3", this.getAttribute("heading") ?? "What we know about you", "heading"));
+    root.setAttribute("lang", lang);
+    root.setAttribute("dir", /^(ar|he|fa|ur)\b/i.test(lang) ? "rtl" : "ltr");
+    root.setAttribute("aria-label", this.getAttribute("heading") ?? t("title"));
+    root.append(el("h3", this.getAttribute("heading") ?? t("title"), "heading"));
 
-    root.append(el("h4", "What you told us"));
+    root.append(el("h4", t("told_heading")));
     const told = el("ul", undefined, "list");
     // wearers have their own section below, not a JSON dump; hidden_items is a count with its own
     // row (PF-73)
@@ -311,7 +509,7 @@ export class BvPreferenceCentre extends Widget {
       (k) => k !== "wearers" && k !== "hidden_items" && stated[k]?.source === "stated",
     );
     const hiddenCount = stated.hidden_items?.count ?? 0;
-    if (!keys.length && !hiddenCount) told.append(el("li", "Nothing yet.", "item"));
+    if (!keys.length && !hiddenCount) told.append(el("li", t("nothing_yet"), "item"));
     if (hiddenCount) {
       const li = el("li", `${hiddenCount} hidden ${hiddenCount === 1 ? "item" : "items"} `, "item");
       li.append(button("Clear hidden items", () => prefs.set({ hidden_items: null })));
@@ -333,7 +531,7 @@ export class BvPreferenceCentre extends Widget {
       for (const k of g.keys) {
         const text = labelOf(defs[k], k, locale);
         const li = el("li", `${text}: ${valueText(k)} `, "item");
-        li.append(button(`Remove ${text}`, () => prefs.set({ [k]: null })));
+        li.append(button(t("remove", { item: text }), () => prefs.set({ [k]: null })));
         told.append(li);
       }
     }
@@ -351,22 +549,26 @@ export class BvPreferenceCentre extends Widget {
         ),
       );
     }
+    if (this.getAttribute("consent") !== "off") {
+      const section = await this.consentSection(sdk, t, lang, el, () => this.render(sdk));
+      if (section) root.append(section);
+    }
 
     if (registry?.topics.length && tp.setTopic) {
       root.append(messagesSection(tp, registry, stated, el, button, () => this.render(sdk)));
     }
 
     if (interests.length) {
-      root.append(el("h4", "What we inferred from your visits"));
+      root.append(el("h4", t("inferred_heading")));
       const inf = el("ul", undefined, "list");
       for (const i of interests.filter((x) => !hidden.has(x.node))) {
         const li = el(
           "li",
-          `${i.node}${i.source === "network" ? " (from partner sites)" : ""} `,
+          `${i.node}${i.source === "network" ? ` ${t("from_partners")}` : ""} `,
           "item",
         );
         li.append(
-          button(`Not interested in ${i.node}`, () =>
+          button(t("not_interested", { item: i.node }), () =>
             prefs.set({ not_interested: [...hidden, i.node] }),
           ),
         );
@@ -376,14 +578,14 @@ export class BvPreferenceCentre extends Widget {
     }
 
     const actions = el("p");
-    actions.append(button("Clear what you told us", () => prefs.clear()));
+    actions.append(button(t("clear_told"), () => prefs.clear()));
     actions.append(
       " ",
-      button("Forget what we inferred", () => prefs.clear({ source: "inferred,network" })),
+      button(t("forget_inferred"), () => prefs.clear({ source: "inferred,network" })),
     );
     actions.append(
       " ",
-      button("Download a copy", async () => {
+      button(t("download"), async () => {
         const data = { profile: await sdk.profile?.().catch(() => null), preferences: stored };
         const a = el("a") as HTMLAnchorElement;
         a.href = URL.createObjectURL(

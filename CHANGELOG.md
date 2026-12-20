@@ -7,6 +7,11 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 ### Added
 
 - `bv-recommended` and `bv-rail` call `sdk.recommend` with `client: "widgets"`, so the SDK sends `X-Bivrotha-Client: widgets/<version>` and the edge counts the calls for the usage numbers in `GET /api/v1/billing` (`recommend.widget`). With no personalization consent the SDK makes the call a cacheable `GET`.
+- `<bv-preference-centre>`: `lang` and the `strings` and `purposeLabels` properties (ten built-in
+  languages, `lang` and `dir` set on the root), a consent section with the cancelable
+  `bv-consent-open` event and the `onConsentOpen` property (`consent="off"` hides it), and
+  `view-token`, a token from `POST /rights/view-token` that makes the section read and write the
+  site's answers on the hosted portal.
 - `bv-recommended` and `bv-rail` observe each item (half visible): `recommendation_shown` carries
   `viewedItemIds`, the ids in view when the list first appeared, and one more `recommendation_shown`
   with only `viewedItemIds` is sent when the page is hidden if more items came into view. Clicks
