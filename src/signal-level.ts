@@ -51,7 +51,9 @@ export function levelSdk(sdk: Sdk): Sdk {
                 ? answerLevel(last)
                 : itemLevel(item)
               : undefined;
-          return target.track?.(name, level ? { ...props, level } : props, opts);
+          const sent = level ? { ...props, level } : props;
+          // no third argument unless the caller gave one: a spy sees exactly the caller's arguments
+          return opts === undefined ? target.track?.(name, sent) : target.track?.(name, sent, opts);
         };
       const v = Reflect.get(target, key, target) as unknown;
       return typeof v === "function" ? v.bind(target) : v;

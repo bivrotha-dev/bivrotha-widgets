@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { kindOf, parse, rows, sourceText } from "../src/aspect-view";
+import "../src/preferences"; // registers <bv-preference-centre>, which the tests below mount
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 type El = HTMLElement & { sdk: unknown };
