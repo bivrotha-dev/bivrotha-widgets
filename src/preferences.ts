@@ -2,6 +2,7 @@ import { type AffinityEntry, type AspectEntry, aspectView } from "./aspect-view"
 import { define, type Sdk, Widget } from "./base";
 import { arrange, definitionMap, labelOf, showLines } from "./preference-present";
 import catalogue from "./preference-strings.json";
+import { sizePicker } from "./size-picker";
 import { type WearersApi, wearerRows, wearersSection } from "./wearers";
 
 /**
@@ -21,6 +22,10 @@ import { type WearersApi, wearerRows, wearersSection } from "./wearers";
  * properties (--bv-pc-gap, --bv-pc-border, --bv-pc-accent)
  * and `part` names (heading, list, item, button, link, messages, topic, channel, pause, wearers).
  * "People you shop for" (PF-20): one row per wearer with its sizes and a remove button.
+ * "Your sizes" (RC-64): when the org's `size` preference is the keyed type (size_map), one picker per
+ * size group (footwear, tops, bottoms, dresses, outerwear) with a system selector and a field for the
+ * sizes, saved as `{"footwear": {"system": "us", "values": ["10.5"]}}`; `size-picker="off"` hides it.
+ * Extra `part` names: sizes, size-group, size-label, size-system, size-values.
  *
  * "What we know about you" (PF-122): every aspect value held about the visitor, grouped by domain,
  * one row each with a source tag (`You told us`, `From your activity`, `Worked out from your other
@@ -567,6 +572,17 @@ export class BvPreferenceCentre extends Widget {
       }
     }
     root.append(told);
+    // RC-64: the keyed size preference, one picker per group with its system (size-picker="off" hides it)
+    if (defs.size?.type === "size_map" && this.getAttribute("size-picker") !== "off") {
+      root.append(
+        sizePicker(
+          stated.size?.source === "stated" ? stated.size.value : undefined,
+          (value) => prefs.set({ size: value }),
+          el,
+          button,
+        ),
+      );
+    }
 
     const people = wearerRows(stated.wearers?.value);
     if (people.length) {
