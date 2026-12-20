@@ -1,7 +1,7 @@
 import type { Item, RecommendOpts, Recs, Sdk, TrackOpts } from "./base";
 
 /** The level of the signal behind a recommendation (RC-60): the item itself, its productKey or its cluster. */
-const LEVELS = ["item", "product", "cluster"];
+const LEVELS = ["item", "product", "cluster", "group"];
 
 const levelOf = (v: unknown): string | undefined =>
   typeof v === "string" && LEVELS.includes(v) ? v : undefined;

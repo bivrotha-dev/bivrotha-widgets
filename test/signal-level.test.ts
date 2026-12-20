@@ -19,7 +19,8 @@ test("the level of an answer is signalLevel, else the level of its first item (R
   expect(answerLevel(recs([item("a", "item")], { signalLevel: "product" }))).toBe("product");
   expect(answerLevel(recs([item("a", "cluster")]))).toBe("cluster");
   expect(answerLevel(recs([item("a")]))).toBeUndefined();
-  expect(answerLevel(recs([item("a", "group")]))).toBeUndefined();
+  expect(answerLevel(recs([item("a", "group")]))).toBe("group");
+  expect(answerLevel(recs([item("a", "family")]))).toBeUndefined();
   expect(answerLevel(undefined)).toBeUndefined();
 });
 
