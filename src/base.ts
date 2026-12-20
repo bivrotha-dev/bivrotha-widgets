@@ -10,6 +10,8 @@ export interface RecommendOpts {
   query?: string;
   /** The caller's id of the search (the `search-id` attribute), echoed on every item and event. */
   searchId?: string;
+  /** The language of the reason text (the `locale` attribute). */
+  locale?: string;
   limit?: number;
   /** Catalog fields to return (the `fields` attribute), so a card template can show them. */
   fields?: string[];

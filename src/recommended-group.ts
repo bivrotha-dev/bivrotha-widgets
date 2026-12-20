@@ -127,11 +127,17 @@ export class BvRecommendedGroup extends Widget {
       this.watch.observe(this, { childList: true, subtree: true });
     }
     // a rail that already ran (the group was upgraded late, or `dedupe` changed) asks again through the batch
-    await Promise.all(
-      this.rails()
-        .filter((r) => r.dataset.state !== undefined)
-        .map((r) => (r as { refresh?: () => Promise<void> }).refresh?.()),
+    type Rail = HTMLElement & { refresh?: () => Promise<void> };
+    const ran = this.rails().filter((r) => r.dataset.state !== undefined) as Rail[];
+    const later = Promise.resolve().then(() =>
+      // a rail that connected before the group gave it an SDK found none and did not start
+      Promise.all(
+        (this.rails() as Rail[])
+          .filter((r) => r.dataset.state === undefined)
+          .map((r) => r.refresh?.()),
+      ),
     );
+    await Promise.all([...ran.map((r) => r.refresh?.()), later]);
   }
 
   disconnectedCallback() {

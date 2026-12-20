@@ -138,14 +138,21 @@ export class BvAspectForm extends Widget {
           input = s;
           control = {
             read: () => s.value || null,
-            set: (v) => void (s.value = v == null ? "" : String(v)),
+            set: (v) => {
+              s.value = v == null ? "" : String(v);
+            },
           };
         } else {
           const t = el<HTMLInputElement>("input", undefined, "input");
           input = t;
           if (it.input === "checkbox") {
             t.type = "checkbox";
-            control = { read: () => t.checked, set: (v) => void (t.checked = v === true) };
+            control = {
+              read: () => t.checked,
+              set: (v) => {
+                t.checked = v === true;
+              },
+            };
           } else if (it.input === "number") {
             t.type = "number";
             if (it.min !== null) t.min = String(it.min);
@@ -153,14 +160,18 @@ export class BvAspectForm extends Widget {
             if (it.step !== null) t.step = String(it.step);
             control = {
               read: () => (t.value === "" ? null : Number(t.value)),
-              set: (v) => void (t.value = typeof v === "number" ? String(v) : ""),
+              set: (v) => {
+                t.value = typeof v === "number" ? String(v) : "";
+              },
             };
           } else {
             t.type =
               it.input === "date" ? "date" : it.input === "datetime" ? "datetime-local" : "text";
             control = {
               read: () => t.value || null,
-              set: (v) => void (t.value = v == null ? "" : String(v)),
+              set: (v) => {
+                t.value = v == null ? "" : String(v);
+              },
             };
           }
         }

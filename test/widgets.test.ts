@@ -445,7 +445,13 @@ test("the locale attribute is sent and the reason text of the answer is the card
     { features: async () => ({}), recommend, track: vi.fn() },
   );
   await tick();
-  expect(recommend).toHaveBeenCalledWith({ slot: "home", locale: "fr", limit: 6 });
+  expect(recommend).toHaveBeenCalledWith({
+    slot: "home",
+    locale: "fr",
+    limit: 6,
+    surface: "embed",
+    client: "widgets",
+  });
   expect(el.textContent).toContain("Les clients qui ont vu A ont aussi vu ceci.");
   vi.unstubAllGlobals();
 });

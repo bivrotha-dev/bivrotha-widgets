@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { languageOf, portalOf, portalServes, textsOf } from "../src/preferences";
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
-type El = HTMLElement & { sdk: unknown };
+type El = HTMLElement & { sdk: unknown; refresh: () => Promise<unknown> };
 
 beforeEach(() => {
   document.body.innerHTML = "";

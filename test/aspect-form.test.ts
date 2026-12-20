@@ -45,7 +45,9 @@ beforeEach(() => {
 });
 
 function mount(sdk: unknown, attrs: string, fetched = items) {
-  const f = vi.fn(async () => new Response(JSON.stringify({ locale: "en", items: fetched })));
+  const f = vi.fn(
+    async (_url?: unknown) => new Response(JSON.stringify({ locale: "en", items: fetched })),
+  );
   vi.stubGlobal("fetch", f);
   const host = document.createElement("div");
   host.innerHTML = `<bv-aspect-form keys="a.fit,a.tags" ${attrs}></bv-aspect-form>`;
@@ -116,7 +118,7 @@ test("an explicit-consent aspect is drawn once the page names its category", asy
 
 test("the widget source never uses innerHTML", async () => {
   const { readFileSync } = await import("node:fs");
-  expect(readFileSync(new URL("../src/aspect-form.ts", import.meta.url), "utf8")).not.toMatch(
+  expect(readFileSync(`${process.cwd()}/src/aspect-form.ts`, "utf8")).not.toMatch(
     /\.innerHTML\s*=/,
   );
 });
