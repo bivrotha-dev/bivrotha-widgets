@@ -8,6 +8,7 @@ import {
   type Recs,
   type Sdk,
 } from "./base";
+import { ANCHOR_ATTRIBUTES, anchorOpts } from "./rc-p24-anchors";
 import { FALLBACK_ATTRIBUTES, fallbackOpts } from "./recommend-options";
 import { PAGING_ATTRIBUTES, pagedSdk, pagingOpts, startPaging } from "./recommend-paging";
 import { levelSdk } from "./signal-level";
@@ -40,6 +41,7 @@ export class BvRecommended extends RecommendWidget {
   static observedAttributes = [
     ...RecommendWidget.observedAttributes,
     ...FALLBACK_ATTRIBUTES,
+    ...ANCHOR_ATTRIBUTES,
     ...PAGING_ATTRIBUTES,
     "embed-token",
     "embed-key",
@@ -78,7 +80,7 @@ export class BvRecommended extends RecommendWidget {
   protected override async render(sdk: Sdk): Promise<void> {
     this.stopPaging?.();
     const n = this.seq;
-    const opts = { ...fallbackOpts(this), ...pagingOpts(this) };
+    const opts = { ...fallbackOpts(this), ...anchorOpts(this), ...pagingOpts(this) };
     const paged = pagedSdk(sdk, opts);
     await super.render(levelSdk(paged.sdk)); // reports the signal level of the answer (RC-60)
     const first = paged.last();

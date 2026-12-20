@@ -73,6 +73,35 @@ test("recommended renders safe links only", async () => {
   expect(el.querySelector("b")).toBeNull();
 });
 
+test("recommended reserves the image size and swaps to the second image with hover-image", async () => {
+  const items = [
+    {
+      id: "1",
+      title: "One",
+      url: "/p/1",
+      image: "https://x.test/a.jpg",
+      images: ["https://x.test/a.jpg", "https://x.test/b.jpg", "javascript:alert(1)"],
+      imageWidth: 800,
+      imageHeight: 600,
+    },
+  ];
+  const sdk = { features: async () => ({}), recommend: async () => items };
+  const el = mount(`<bv-recommended catalog="c" hover-image></bv-recommended>`, sdk);
+  await tick();
+  const img = el.querySelector("img") as HTMLImageElement;
+  expect([img.width, img.height]).toEqual([800, 600]);
+  const link = el.querySelector("a") as HTMLAnchorElement;
+  link.dispatchEvent(new Event("mouseenter"));
+  expect(img.src).toBe("https://x.test/b.jpg");
+  link.dispatchEvent(new Event("mouseleave"));
+  expect(img.src).toBe("https://x.test/a.jpg");
+  document.body.innerHTML = "";
+  const plain = mount(`<bv-recommended catalog="c"></bv-recommended>`, sdk);
+  await tick();
+  plain.querySelector("a")?.dispatchEvent(new Event("mouseenter"));
+  expect((plain.querySelector("img") as HTMLImageElement).src).toBe("https://x.test/a.jpg");
+});
+
 test("rail leaves fallback when empty", async () => {
   const el = mount(`<bv-rail heading="Next">fallback</bv-rail>`, {
     features: async () => ({}),

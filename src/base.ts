@@ -72,12 +72,18 @@ export interface Item {
   title?: string;
   url?: string;
   image?: string;
+  /** Every image of the item (RC-30); `hover-image` on the widget swaps to the second on hover or focus. */
+  images?: string[];
+  imageWidth?: number;
+  imageHeight?: number;
   recId?: string;
   strategy?: string;
   slot?: string;
   variant?: string;
   searchId?: string;
-  reason?: { text?: string } | string;
+  reason?: { code?: string; text?: string } | string;
+  /** True on an item placed by `sponsored` (RC-69): the widget labels it. */
+  sponsored?: boolean;
   attributes?: Record<string, unknown>;
   [k: string]: unknown;
 }
@@ -169,11 +175,18 @@ export function reportShown(
   onSent?: () => void,
 ): () => void {
   if (!sdk.track || !items.length) return () => {};
-  const itemIds = items.map((i) => i.id);
+  const everyId = items.map((i) => i.id);
+  // RC-69: a sponsored item is its own list, so the report keeps it out of the organic counts
+  const paid = items.filter((i) => i.sponsored).map((i) => i.id);
+  const itemIds = paid.length ? everyId.filter((id) => !paid.includes(id)) : everyId;
   const send = (extra: Record<string, unknown>) =>
     sdk.track?.(
       "recommendation_shown",
-      { ...feedback(items, slot), ...extra },
+      {
+        ...feedback(items, slot),
+        ...extra,
+        ...(paid.length && extra.itemIds ? { sponsoredItemIds: paid } : {}),
+      },
       { surface: surfaceOf(host) },
     );
   // an embed widget (MK-83) paints into its shadow root
@@ -185,7 +198,7 @@ export function reportShown(
   }
   const seen = new Set<number>(); // positions that were at least half visible
   let reported = -1; // how many of them the last event carried; -1 until the first event is sent
-  const viewed = () => [...seen].sort((a, b) => a - b).flatMap((i) => itemIds[i] ?? []);
+  const viewed = () => [...seen].sort((a, b) => a - b).flatMap((i) => everyId[i] ?? []);
   const io = new IntersectionObserver(
     (entries) => {
       for (const e of entries) {
@@ -306,7 +319,7 @@ export function cardFields(it: Item): Record<string, unknown> {
 }
 
 /** Builds the built-in card list with DOM APIs only (no innerHTML). */
-function builtInCards(items: Item[]): HTMLUListElement {
+function builtInCards(items: Item[], hover = false): HTMLUListElement {
   const ul = document.createElement("ul");
   ul.className = "bv-list";
   for (const [position, it] of items.entries()) {
@@ -325,6 +338,27 @@ function builtInCards(items: Item[]): HTMLUListElement {
       i.src = img;
       i.alt = "";
       i.loading = "lazy";
+      // the stated size reserves the space, so the page does not jump when the image arrives (RC-30)
+      const w = Number(it.imageWidth);
+      const h = Number(it.imageHeight);
+      if (w > 0 && h > 0) {
+        i.width = w;
+        i.height = h;
+      }
+      // hover-image: the second image of the item shows while the card is hovered or focused
+      const second = hover && Array.isArray(it.images) ? safeUrl(it.images[1]) : undefined;
+      if (second) {
+        const swap = (to: string) => () => {
+          i.src = to;
+        };
+        for (const [on, off] of [
+          ["mouseenter", "mouseleave"],
+          ["focusin", "focusout"],
+        ] as const) {
+          a.addEventListener(on, swap(second));
+          a.addEventListener(off, swap(img));
+        }
+      }
       a.append(i);
     }
     const t = document.createElement("span");
@@ -337,6 +371,68 @@ function builtInCards(items: Item[]): HTMLUListElement {
   return ul;
 }
 
+/** What the cards of a list carry beyond the item itself (RC-68, RC-69). */
+export interface CardOptions {
+  /** The text of the label on a sponsored card; never empty. */
+  sponsoredLabel?: string;
+  /** Adds a "Not interested" button to every card. */
+  dismissLabel?: string;
+  /** `hover-image` (RC-30): the second image of the item shows while the card is hovered or focused. */
+  hoverImage?: boolean;
+}
+
+/** Default label of a sponsored card. */
+export const SPONSORED_LABEL = "Sponsored";
+/** Default text of the dismiss button. */
+export const DISMISS_LABEL = "Not interested";
+
+/**
+ * The card options of a recommend widget: `sponsored-label` (default: the translated reason text of
+ * the item, else "Sponsored"; an empty value is the default, a sponsored card is never unlabelled) and
+ * `dismissible` (with `dismiss-label`). An embed widget (MK-83) has no way to send a dismissal, so it
+ * shows no button.
+ */
+export function cardOptions(el: HTMLElement): CardOptions {
+  const label = el.getAttribute("sponsored-label")?.trim();
+  const dismissible =
+    el.hasAttribute("dismissible") &&
+    el.getAttribute("dismissible")?.trim().toLowerCase() !== "false" &&
+    !el.hasAttribute("embed-token");
+  return {
+    ...(el.hasAttribute("hover-image") ? { hoverImage: true } : {}),
+    ...(label ? { sponsoredLabel: label } : {}),
+    ...(dismissible
+      ? { dismissLabel: el.getAttribute("dismiss-label")?.trim() || DISMISS_LABEL }
+      : {}),
+  };
+}
+
+/** Puts the Sponsored label and the dismiss button on the cards that need them. */
+function decorateCards(host: HTMLElement | ShadowRoot, items: Item[], o: CardOptions) {
+  const cards = [...host.querySelectorAll<HTMLElement>("[data-bv-item]")];
+  for (const [i, it] of items.entries()) {
+    const card = cards[i];
+    if (!card) continue;
+    if (it.sponsored && !card.querySelector("[data-bv-sponsored]")) {
+      const reason = typeof it.reason === "object" && it.reason?.code === "sponsored" ? it.reason.text : "";
+      const tag = document.createElement("span");
+      tag.className = "bv-sponsored";
+      tag.setAttribute("data-bv-sponsored", "");
+      tag.textContent = o.sponsoredLabel || reason || SPONSORED_LABEL;
+      card.prepend(tag);
+    }
+    if (o.dismissLabel && !card.querySelector("[data-bv-dismiss]")) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "bv-dismiss";
+      b.setAttribute("data-bv-dismiss", "");
+      b.setAttribute("data-bv-ignore", ""); // not a click on the item
+      b.textContent = o.dismissLabel;
+      card.append(b);
+    }
+  }
+}
+
 /**
  * Writes the items into the host: once per item from the site's `<template data-card>` when it has
  * one (`{field}` in attributes, `[data-bv-field]` text, URLs scheme-checked, `on*` removed), else
@@ -346,8 +442,10 @@ export function renderItems(
   host: HTMLElement | ShadowRoot,
   items: Item[],
   card?: HTMLTemplateElement,
+  options: CardOptions = {},
 ) {
-  host.replaceChildren(card ? renderTemplate(card, items.map(cardFields)) : builtInCards(items));
+  host.replaceChildren(card ? renderTemplate(card, items.map(cardFields)) : builtInCards(items, options.hoverImage));
+  decorateCards(host, items, options);
   styleOnce(typeof ShadowRoot !== "undefined" && host instanceof ShadowRoot ? host : undefined);
 }
 
@@ -363,7 +461,9 @@ const CSS = `:where(bv-recommended,bv-rail) .bv-list{list-style:none;margin:0;pa
 :where(bv-recommended) .bv-list{grid-template-columns:repeat(var(--bv-columns,auto-fill),minmax(min(var(--bv-card-width,160px),100%),1fr))}
 :where(bv-rail) .bv-list{grid-auto-flow:column;grid-auto-columns:var(--bv-card-width,160px)}
 :where(bv-recommended,bv-rail) .bv-link{display:block;color:inherit;text-decoration:none}
-:where(bv-recommended,bv-rail) .bv-image{display:block;width:100%;aspect-ratio:var(--bv-image-ratio,1/1);object-fit:cover}`;
+:where(bv-recommended,bv-rail) .bv-image{display:block;width:100%;aspect-ratio:var(--bv-image-ratio,1/1);object-fit:cover}
+:where(bv-recommended,bv-rail) .bv-sponsored{display:block;font-size:var(--bv-sponsored-size,.75em);opacity:.75}
+:where(bv-recommended,bv-rail) .bv-dismiss{cursor:pointer}`;
 // In a shadow root the host's tag is not part of the tree, so the rules of bv-recommended (the only
 // widget with an embed mode) lose their prefix.
 const SHADOW_CSS = CSS.split("\n")
@@ -410,6 +510,10 @@ export abstract class RecommendWidget extends Widget {
     "locale",
     "limit",
     "fields",
+    "hover-image",
+    "dismissible",
+    "dismiss-label",
+    "sponsored-label",
   ];
   protected abstract readonly defaultLimit: number;
   private card?: HTMLTemplateElement | undefined;
@@ -455,7 +559,7 @@ export abstract class RecommendWidget extends Widget {
       this.emit("bv:empty", { slot: this.meta.slot, fallback: recs.fallback });
       return;
     }
-    renderItems(this.shadowRoot ?? this, this.items, this.card);
+    renderItems(this.shadowRoot ?? this, this.items, this.card, cardOptions(this));
     this.markPainted();
     this.decorate();
     this.dataset.state = "ready";
@@ -464,15 +568,46 @@ export abstract class RecommendWidget extends Widget {
     this.stopShown = reportShown(this, recs, sdk, req.slot, () => this.emit("bv:shown", detail));
   }
 
+  /**
+   * "Not interested" (RC-68): the card goes, focus moves to a neighbour, and `recommendation_dismissed`
+   * tells the edge, which keeps the item out of this visitor's lists from then on. The list is not
+   * refilled and nothing is shown or counted again for the removed card.
+   */
+  private dismiss(card: Element, item: Item) {
+    const next = card.nextElementSibling ?? card.previousElementSibling;
+    const hadFocus = card.contains(document.activeElement);
+    card.remove();
+    this.items = this.items.filter((i) => i !== item);
+    if (hadFocus) (next?.querySelector<HTMLElement>("a,button") ?? null)?.focus();
+    this.resolveSdk()?.track?.(
+      "recommendation_dismissed",
+      {
+        recId: this.meta.recId,
+        itemId: item.id,
+        slot: this.meta.slot,
+        strategy: this.meta.strategy === "mix" && item.strategy ? item.strategy : this.meta.strategy,
+        variant: this.meta.variant,
+        scope: "item",
+      },
+      { surface: surfaceOf(this) },
+    );
+    this.emit("bv:dismiss", { item });
+  }
+
   private clicked(e: Event) {
     // inside a shadow root (embed mode) the listener on the host sees the host as target
     const target = ((this.shadowRoot && e.composedPath?.()[0]) || e.target) as Element | null;
     const card = target?.closest?.("[data-bv-item]");
     if (!card || !(this.shadowRoot ?? this).contains(card)) return;
-    const skip = target?.closest?.("[data-bv-ignore]");
-    if (skip && card.contains(skip)) return;
     const id = card.getAttribute("data-bv-item");
     const item = this.items.find((i) => i.id === id);
+    const dismiss = target?.closest?.("[data-bv-dismiss]");
+    if (dismiss && card.contains(dismiss)) {
+      if (item) this.dismiss(card, item);
+      return;
+    }
+    const skip = target?.closest?.("[data-bv-ignore]");
+    if (skip && card.contains(skip)) return;
     if (!item) return;
     this.resolveSdk()?.track?.(
       "recommendation_clicked",
@@ -484,6 +619,7 @@ export abstract class RecommendWidget extends Widget {
         itemId: id,
         position: this.items.indexOf(item), // 0-based rank in the answer
         ...levelOfItem(item), // the item's own signal level, also for a later page (RC-60)
+        ...(item.sponsored ? { sponsored: true } : {}),
       },
       { surface: surfaceOf(this) },
     );
