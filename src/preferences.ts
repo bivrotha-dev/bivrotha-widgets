@@ -261,7 +261,12 @@ export class BvPreferenceCentre extends Widget {
     ]);
     const stated = (stored?.preferences ?? {}) as Record<
       string,
-      { value: unknown; source: string }
+      {
+        value: unknown;
+        source: string;
+        count?: number;
+        entries?: { value: string; expiresAt: string | null }[];
+      }
     >;
     const interests = ((doc?.interests ?? []) as { node: string; source: string }[]).slice(0, 10);
     const hidden = new Set(
@@ -300,16 +305,34 @@ export class BvPreferenceCentre extends Widget {
 
     root.append(el("h4", "What you told us"));
     const told = el("ul", undefined, "list");
-    // wearers have their own section below, not a JSON dump
-    const keys = Object.keys(stated).filter((k) => k !== "wearers" && stated[k]?.source === "stated");
-    if (!keys.length) told.append(el("li", "Nothing yet.", "item"));
+    // wearers have their own section below, not a JSON dump; hidden_items is a count with its own
+    // row (PF-73)
+    const keys = Object.keys(stated).filter(
+      (k) => k !== "wearers" && k !== "hidden_items" && stated[k]?.source === "stated",
+    );
+    const hiddenCount = stated.hidden_items?.count ?? 0;
+    if (!keys.length && !hiddenCount) told.append(el("li", "Nothing yet.", "item"));
+    if (hiddenCount) {
+      const li = el("li", `${hiddenCount} hidden ${hiddenCount === 1 ? "item" : "items"} `, "item");
+      li.append(button("Clear hidden items", () => prefs.set({ hidden_items: null })));
+      told.append(li);
+    }
+    // PF-75: an entry that expires reads "Zeta (until 31 Jan 2027)"
+    const valueText = (k: string) => {
+      const e = stated[k]?.entries;
+      if (!e?.some((x) => x.expiresAt)) return showLines(defs[k], stated[k]?.value, locale).join("; ");
+      return e
+        .map((x) =>
+          x.expiresAt ? `${x.value} (until ${new Date(x.expiresAt).toLocaleDateString()})` : x.value,
+        )
+        .join(", ");
+    };
     const shown = arrange(keys, defs);
     for (const g of shown) {
       if (g.group) told.append(el("li", g.group, "group"));
       for (const k of g.keys) {
         const text = labelOf(defs[k], k, locale);
-        const lines = showLines(defs[k], stated[k]?.value, locale);
-        const li = el("li", `${text}: ${lines.join("; ")} `, "item");
+        const li = el("li", `${text}: ${valueText(k)} `, "item");
         li.append(button(`Remove ${text}`, () => prefs.set({ [k]: null })));
         told.append(li);
       }
