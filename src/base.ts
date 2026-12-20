@@ -6,6 +6,8 @@ export interface RecommendOpts {
   catalog?: string;
   strategy?: string;
   itemId?: string;
+  /** `bundle_with`: the items in the cart (the `cart-item-ids` attribute, a comma list of at most 100). */
+  cartItemIds?: string[];
   /** What the visitor searched for (the `query` attribute): see docs/recommendations.md, "Search". */
   query?: string;
   /** The caller's id of the search (the `search-id` attribute), echoed on every item and event. */
@@ -85,7 +87,7 @@ export interface Item {
 export const surfaceOf = (el: HTMLElement): string => el.getAttribute("surface") || "embed";
 
 /**
- * Reads slot-id, catalog, strategy, item-id, owner, query, search-id, locale (the language of the reason text), limit and fields attributes into a
+ * Reads slot-id, catalog, strategy, item-id, cart-item-ids, owner, query, search-id, locale (the language of the reason text), limit and fields attributes into a
  * recommend body.
  */
 export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
@@ -111,6 +113,11 @@ export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
     .map((f) => f.trim())
     .filter(Boolean);
   if (fields.length) o.fields = fields;
+  const cart = (el.getAttribute("cart-item-ids") ?? "")
+    .split(",")
+    .map((f) => f.trim())
+    .filter(Boolean);
+  if (cart.length) o.cartItemIds = cart.slice(0, 100);
   const owner = el.getAttribute("owner");
   if (owner) o.scope = { owner };
   return o;
@@ -404,6 +411,7 @@ export abstract class RecommendWidget extends Widget {
     "catalog",
     "strategy",
     "item-id",
+    "cart-item-ids",
     "query",
     "search-id",
     "locale",
