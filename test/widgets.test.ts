@@ -430,6 +430,22 @@ test("only the newest render is written when attributes change quickly", async (
   vi.unstubAllGlobals();
 });
 
+// ---- MK-98: the locale attribute words the reason text ----
+test("the locale attribute is sent and the reason text of the answer is the card's reason", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const recommend = vi.fn(async () => [
+    { id: "j", recId: "r1", reason: { code: "viewed_together", text: "Les clients qui ont vu A ont aussi vu ceci." } },
+  ]);
+  const el = mount(
+    `<bv-recommended slot-id="home" locale="fr"><template data-card><p data-bv-field="reason"></p></template></bv-recommended>`,
+    { features: async () => ({}), recommend, track: vi.fn() },
+  );
+  await tick();
+  expect(recommend).toHaveBeenCalledWith({ slot: "home", locale: "fr", limit: 6 });
+  expect(el.textContent).toContain("Les clients qui ont vu A ont aussi vu ceci.");
+  vi.unstubAllGlobals();
+});
+
 // ---- RC-72: query and searchId ----
 test("the query and search-id attributes are sent, and the shown and clicked events carry the searchId", async () => {
   vi.stubGlobal("IntersectionObserver", undefined);
