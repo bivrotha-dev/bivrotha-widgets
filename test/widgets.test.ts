@@ -4,6 +4,7 @@ import "../src/rail";
 import "../src/recommended";
 import { evaluate, parseRules } from "../src/rules";
 
+const EMBED = { surface: "embed" };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 type El = HTMLElement & { sdk: unknown };
 
@@ -100,14 +101,23 @@ test("recommended reports shown and clicked with the recId (REC-14)", async () =
     itemId: "sku-9",
     limit: 6,
     client: "widgets",
+    surface: "embed",
   });
-  expect(track).toHaveBeenCalledWith("recommendation_shown", { ...rec, itemIds: ["1", "2"] });
+  expect(track).toHaveBeenCalledWith(
+    "recommendation_shown",
+    { ...rec, itemIds: ["1", "2"] },
+    EMBED,
+  );
   el.querySelectorAll("a")[1]?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  expect(track).toHaveBeenCalledWith("recommendation_clicked", {
-    ...rec,
-    itemId: "2",
-    position: 1,
-  });
+  expect(track).toHaveBeenCalledWith(
+    "recommendation_clicked",
+    {
+      ...rec,
+      itemId: "2",
+      position: 1,
+    },
+    EMBED,
+  );
   expect(el.querySelectorAll("li")[1]?.dataset.position).toBe("1");
   vi.unstubAllGlobals();
 });
@@ -151,11 +161,15 @@ test("each item is observed; shown carries the ids in view, one update adds the 
   expect(track).not.toHaveBeenCalled(); // nothing in view yet
   io.show(0, 1, 2);
   expect(track).toHaveBeenCalledTimes(1);
-  expect(track).toHaveBeenLastCalledWith("recommendation_shown", {
-    ...rec,
-    itemIds: items.map((i) => i.id),
-    viewedItemIds: ["i0", "i1", "i2"],
-  });
+  expect(track).toHaveBeenLastCalledWith(
+    "recommendation_shown",
+    {
+      ...rec,
+      itemIds: items.map((i) => i.id),
+      viewedItemIds: ["i0", "i1", "i2"],
+    },
+    EMBED,
+  );
   io.show(5, 3, 4); // scrolled to the 6th item
   expect(track).toHaveBeenCalledTimes(1); // still the one event: no update before the page is left
   document.dispatchEvent(new Event("visibilitychange")); // visible: nothing to send
@@ -163,10 +177,14 @@ test("each item is observed; shown carries the ids in view, one update adds the 
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
   document.dispatchEvent(new Event("visibilitychange"));
   expect(track).toHaveBeenCalledTimes(2);
-  expect(track).toHaveBeenLastCalledWith("recommendation_shown", {
-    ...rec,
-    viewedItemIds: ["i0", "i1", "i2", "i3", "i4", "i5"], // in list order, no itemIds
-  });
+  expect(track).toHaveBeenLastCalledWith(
+    "recommendation_shown",
+    {
+      ...rec,
+      viewedItemIds: ["i0", "i1", "i2", "i3", "i4", "i5"], // in list order, no itemIds
+    },
+    EMBED,
+  );
   globalThis.dispatchEvent(new Event("pagehide")); // nothing new since: no third event
   expect(track).toHaveBeenCalledTimes(2);
   vi.restoreAllMocks();
@@ -187,17 +205,22 @@ test("a click reports its position, and a rail with no observer reports no viewa
     track,
   });
   await tick();
-  expect(track).toHaveBeenCalledWith("recommendation_shown", {
-    ...rec,
-    strategy: undefined,
-    variant: undefined,
-    itemIds: ["a", "b", "c"],
-  });
+  expect(track).toHaveBeenCalledWith(
+    "recommendation_shown",
+    {
+      ...rec,
+      strategy: undefined,
+      variant: undefined,
+      itemIds: ["a", "b", "c"],
+    },
+    EMBED,
+  );
   expect(JSON.stringify(track.mock.calls[0])).not.toContain("viewedItemIds");
   el.querySelectorAll("a")[2]?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   expect(track).toHaveBeenLastCalledWith(
     "recommendation_clicked",
     expect.objectContaining({ itemId: "c", position: 2, recId: "r2" }),
+    EMBED,
   );
   vi.unstubAllGlobals();
 });
@@ -254,14 +277,18 @@ test("a click on a templated card reports recommendation_clicked, a data-bv-igno
   el.addEventListener("bv:click", (e) => clicks.push((e as CustomEvent).detail.item.id));
   const span = el.querySelectorAll("a")[1]?.querySelector("span");
   span?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  expect(track).toHaveBeenCalledWith("recommendation_clicked", {
-    recId: "r1",
-    slot: "home",
-    strategy: "similar",
-    variant: "b",
-    itemId: "2",
-    position: 1,
-  });
+  expect(track).toHaveBeenCalledWith(
+    "recommendation_clicked",
+    {
+      recId: "r1",
+      slot: "home",
+      strategy: "similar",
+      variant: "b",
+      itemId: "2",
+      position: 1,
+    },
+    EMBED,
+  );
   track.mockClear();
   el.querySelector("button")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   expect(track).not.toHaveBeenCalledWith("recommendation_clicked", expect.anything());
@@ -284,6 +311,7 @@ test("bv:click is cancelable: preventDefault stops the navigation, the click is 
   expect(track).toHaveBeenCalledWith(
     "recommendation_clicked",
     expect.objectContaining({ itemId: "1" }),
+    EMBED,
   );
 });
 
@@ -369,6 +397,7 @@ test("a changed attribute re-renders and the fields attribute reaches recommend(
     limit: 6,
     fields: ["price", "brand"],
     client: "widgets",
+    surface: "embed",
   });
   el.setAttribute("item-id", "sku-2");
   await tick();
@@ -379,6 +408,7 @@ test("a changed attribute re-renders and the fields attribute reaches recommend(
     limit: 6,
     fields: ["price", "brand"],
     client: "widgets",
+    surface: "embed",
   });
   vi.unstubAllGlobals();
 });
@@ -419,13 +449,22 @@ test("the query and search-id attributes are sent, and the shown and clicked eve
     query: "501 jeans",
     searchId: "s-1",
     limit: 6,
+    surface: "embed",
   });
-  expect(track).toHaveBeenCalledWith("recommendation_shown", { ...rec, itemIds: ["j", "k"] });
+  expect(track).toHaveBeenCalledWith(
+    "recommendation_shown",
+    { ...rec, itemIds: ["j", "k"] },
+    EMBED,
+  );
   el.querySelectorAll("a")[0]?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  expect(track).toHaveBeenLastCalledWith("recommendation_clicked", {
-    ...rec,
-    itemId: "j",
-    position: 0,
-  });
+  expect(track).toHaveBeenLastCalledWith(
+    "recommendation_clicked",
+    {
+      ...rec,
+      itemId: "j",
+      position: 0,
+    },
+    EMBED,
+  );
   vi.unstubAllGlobals();
 });

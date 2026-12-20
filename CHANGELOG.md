@@ -8,6 +8,7 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 
 - `<bv-recommended-group dedupe>`: the `bv-recommended` and `bv-rail` elements inside it are answered by one `recommendBatch` call (one lookup for the group); with `dedupe` an item shows in the first rail that picks it. An SDK without `recommendBatch` is asked rail by rail. A rail that fails alone keeps its server-rendered content.
 - `bv-recommended` reads `min-items="3"`, `fallbacks="popular,newest"` (`fallbacks=""` means none) and `top-up`: fewer items than `min-items` renders nothing and sends no `recommendation_shown`.
+- The widgets send `surface: "embed"` (or their `surface` attribute) with the recommend request and on `recommendation_shown` and `recommendation_clicked` (MK-86).
 - `bv-recommended` and `bv-rail` call `sdk.recommend` with `client: "widgets"`, so the SDK sends `X-Bivrotha-Client: widgets/<version>` and the edge counts the calls for the usage numbers in `GET /api/v1/billing` (`recommend.widget`). With no personalization consent the SDK makes the call a cacheable `GET`.
 - `bv-recommended` and `bv-rail` observe each item (half visible): `recommendation_shown` carries
   `viewedItemIds`, the ids in view when the list first appeared, and one more `recommendation_shown`
