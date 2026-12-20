@@ -1,3 +1,4 @@
+export { BvAspectForm } from "./aspect-form";
 // Every element in one bundle: <script type="module" src=".../dist/index.js"></script>
 export { BvHero } from "./hero";
 export { BvPreferenceCentre } from "./preferences";

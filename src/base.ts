@@ -28,6 +28,8 @@ export interface Sdk {
   features(patterns: string[]): Promise<Record<string, unknown>>;
   recommend(o: RecommendOpts): Promise<Recs>;
   track?(name: string, props?: Record<string, unknown>, opts?: TrackOpts): void;
+  /** Present in the full SDK: stores attributes as stated traits (aspect values) for the visitor. */
+  trait?(traits: Record<string, unknown>): void;
   /** Present in the full SDK: the visitor's profile document and stated preferences. */
   profile?(o?: { include?: string[] }): Promise<Record<string, unknown> | null>;
   preferences?: {

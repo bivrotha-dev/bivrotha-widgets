@@ -75,6 +75,16 @@ Consent, language and sign-in (CS-50):
   answers through the hosted portal. Without a token it shows what the SDK knows and a "Manage
   consent" button that fires the cancelable `bv-consent-open` event (and calls `el.onConsentOpen`)
   so your own consent tool opens. `consent="off"` leaves the section out.
+### `<bv-aspect-form keys="a.b,c.d" locale="en">`
+
+Asks the visitor for aspects. It reads the public question descriptors for `keys` (up to 50;
+`GET /api/v1/aspects/questions`), draws one native, labelled control per aspect (checkbox, select,
+checkboxes for several, number, date, text), prefills from the visitor's profile and, on submit,
+calls `trait()` with only the values that changed, so they are stored as stated. The SDK sends
+nothing without consent. An aspect that cannot be asked is skipped (console warning); one that needs
+explicit consent is skipped unless `explicit-consent="<category>"` names it. `api` sets the app
+origin, `heading` and `submit-label` the texts. Fires `bv-aspect-form:saved`. Parts: `form`,
+`heading`, `field`, `label`, `hint`, `input`, `button`, `status`. Needs the full SDK (`profile`, `trait`).
 
 ## Documentation
 
