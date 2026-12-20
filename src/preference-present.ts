@@ -5,6 +5,8 @@
  * two are kept in step by their tests.
  */
 
+import { sizeLines } from "./size-groups";
+
 export interface PreferenceDefinition {
   key: string;
   type?: string;
@@ -132,6 +134,10 @@ export function showLines(
   locale: string,
 ): string[] {
   const type = def?.type;
+  if (isObj(value) && type === "size_map") {
+    const lines = sizeLines(value);
+    if (lines?.length) return lines; // one line per group (RC-64)
+  }
   if (isObj(value) && (type === "price_band" || (!type && "currency" in value && "min" in value)))
     return [band(value)];
   if (isObj(value) && type === "number_range") return [range(value)];
