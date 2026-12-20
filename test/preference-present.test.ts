@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { arrange, definitionMap, labelOf, showLines } from "../src/preference-present";
+import { arrange, definitionMap, labelOf, showLines, sizeDomains } from "../src/preference-present";
 
 const defs = definitionMap([
   { key: "fit", label: "Fit", labels: { de: "Passform" }, displayGroup: "Clothing", order: 2 },
@@ -38,4 +38,18 @@ test("a band, a range, a band per category and an object per line", () => {
   };
   expect(showLines(def, [{ part: "chest", cm: 9 }], "de")).toEqual(["Teil: chest, cm: 9"]);
   expect(showLines(undefined, ["a", "b"], "en")).toEqual(["a, b"]);
+});
+
+test("sizes by garment domain: a line per domain, and the value left without one", () => {
+  const sizes = [
+    { domain: "shoes", system: "us", scale: "mens", value: "10.5" },
+    { domain: "shoes", system: "eu", value: "44.5" },
+    { domain: "tops", value: "M" },
+  ];
+  expect(showLines({ key: "sizes", type: "size_list" }, sizes, "en")).toEqual([
+    "Shoes: US 10.5 (men's), EU 44.5",
+    "Tops: M",
+  ]);
+  expect(sizeDomains(sizes)[0]?.rest).toEqual([{ domain: "tops", value: "M" }]);
+  expect(labelOf(undefined, "sizes", "en")).toBe("Sizes by garment");
 });

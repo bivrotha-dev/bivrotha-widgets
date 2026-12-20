@@ -34,6 +34,7 @@ export function inLanguage(
 
 /** Labels of the standard owner-list keys (RC-53), by language, for a key the org has not defined. */
 const STANDARD_LABELS: Record<string, Record<string, string>> = {
+  sizes: { en: "Sizes by garment" },
   hidden_owners: {
     en: "Hidden sellers",
     es: "Vendedores ocultos",
@@ -125,6 +126,52 @@ const range = (v: Record<string, unknown>) => `${plain(v.min)} to ${plain(v.max)
 const band = (v: Record<string, unknown>) =>
   `${range(v)}${typeof v.currency === "string" ? ` ${v.currency}` : ""}`;
 
+const SIZE_SCALES: Record<string, string> = {
+  mens: "men's",
+  womens: "women's",
+  kids: "kids'",
+  unisex: "unisex",
+};
+/** The heading of a garment domain: `footwear` and `shoes` are both "Shoes". */
+const domainName = (d: string) =>
+  d === "footwear" || d === "shoes" ? "Shoes" : `${d.charAt(0).toUpperCase()}${d.slice(1)}`;
+
+/** The entries of a stored `sizes` value that have a domain and a value (PF-72). */
+const sizeEntries = (v: unknown): Record<string, unknown>[] =>
+  Array.isArray(v)
+    ? v.filter(
+        (e): e is Record<string, unknown> =>
+          isObj(e) && typeof e.domain === "string" && typeof e.value === "string",
+      )
+    : [];
+
+/** One entry as a person reads it: `US 10.5 (men's)`, `M`. */
+const sizeText = (e: Record<string, unknown>) => {
+  const system = typeof e.system === "string" && e.system ? `${e.system.toUpperCase()} ` : "";
+  const scale = typeof e.scale === "string" ? SIZE_SCALES[e.scale] : undefined;
+  return `${system}${plain(e.value)}${scale ? ` (${scale})` : ""}`;
+};
+
+/**
+ * The `sizes` preference by garment domain (PF-72): the line a person reads, `Shoes: US 10.5
+ * (men's), EU 44.5`, the domain's name for a remove button, and the value without that domain.
+ */
+export function sizeDomains(
+  value: unknown,
+): { domain: string; name: string; line: string; rest: unknown[] }[] {
+  const entries = sizeEntries(value);
+  const domains = [...new Set(entries.map((e) => String(e.domain)))];
+  return domains.map((domain) => {
+    const own = entries.filter((e) => e.domain === domain).map(sizeText);
+    return {
+      domain,
+      name: domainName(domain),
+      line: `${domainName(domain)}: ${own.join(", ")}`,
+      rest: entries.filter((e) => e.domain !== domain),
+    };
+  });
+}
+
 /** The value as lines of text: a price band `min to max CUR`, one line per category or object. */
 export function showLines(
   def: PreferenceDefinition | undefined,
@@ -137,6 +184,8 @@ export function showLines(
   if (isObj(value) && type === "number_range") return [range(value)];
   if (Array.isArray(value) && value.length && value.every(isObj)) {
     const rows = value as Record<string, unknown>[];
+    if (type === "size_list" || (!type && rows.every((r) => "domain" in r && "value" in r)))
+      return sizeDomains(rows).map((d) => d.line);
     if (
       type === "price_band_list" ||
       (!type && rows.every((r) => "category" in r && "currency" in r))

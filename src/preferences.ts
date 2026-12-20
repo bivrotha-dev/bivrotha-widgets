@@ -1,6 +1,6 @@
 import { type AffinityEntry, type AspectEntry, aspectView } from "./aspect-view";
 import { define, type Sdk, Widget } from "./base";
-import { arrange, definitionMap, labelOf, showLines } from "./preference-present";
+import { arrange, definitionMap, labelOf, showLines, sizeDomains } from "./preference-present";
 import catalogue from "./preference-strings.json";
 import { type WearersApi, wearerRows, wearersSection } from "./wearers";
 
@@ -561,6 +561,21 @@ export class BvPreferenceCentre extends Widget {
       for (const k of g.keys) {
         const aspectName = aspectDoc?.[stated[k]?.aspect ?? ""]?.label;
         const text = !defs[k]?.label && aspectName ? aspectName : labelOf(defs[k], k, locale);
+        // PF-72: sizes are listed by garment domain, each with its own remove
+        const bySize = k === "sizes" ? sizeDomains(stated[k]?.value) : [];
+        if (bySize.length) {
+          told.append(el("li", `${text}:`, "item"));
+          for (const d of bySize) {
+            const row = el("li", `${d.line} `, "item");
+            row.append(
+              button(t("remove", { item: d.name }), () =>
+                prefs.set({ sizes: d.rest.length ? d.rest : null }),
+              ),
+            );
+            told.append(row);
+          }
+          continue;
+        }
         const li = el("li", `${text}: ${valueText(k)} `, "item");
         li.append(button(t("remove", { item: text }), () => prefs.set({ [k]: null })));
         told.append(li);
