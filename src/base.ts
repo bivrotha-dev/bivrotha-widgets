@@ -1,4 +1,5 @@
 import { renderTemplate } from "@bivrotha/sdk/template";
+import { levelOfItem } from "./signal-level";
 
 /** The recommend body the widgets send (the full body is in docs/recommendations.md). */
 export interface RecommendOpts {
@@ -482,6 +483,7 @@ export abstract class RecommendWidget extends Widget {
           this.meta.strategy === "mix" && item.strategy ? item.strategy : this.meta.strategy,
         itemId: id,
         position: this.items.indexOf(item), // 0-based rank in the answer
+        ...levelOfItem(item), // the item's own signal level, also for a later page (RC-60)
       },
       { surface: surfaceOf(this) },
     );

@@ -10,12 +10,14 @@ import {
 } from "./base";
 import { FALLBACK_ATTRIBUTES, fallbackOpts } from "./recommend-options";
 import { PAGING_ATTRIBUTES, pagedSdk, pagingOpts, startPaging } from "./recommend-paging";
+import { levelSdk } from "./signal-level";
 
 /**
  * <bv-recommended slot-id="home"> or <bv-recommended catalog="shop" strategy="similar"
  * item-id="sku-1" limit="4" fields="price,brand">: fetches, renders, and reports
  * recommendation_shown (when visible) and recommendation_clicked with the recId, so the strategy
- * report needs no code (REC-14). `locale="es"` words the reason text (`reason.text`, the card's
+ * report needs no code (REC-14); the events also carry `level` (item, product or cluster) when the
+ * answer says which signal an item came from (RC-60). `locale="es"` words the reason text (`reason.text`, the card's
  * `reason` field) in that language (MK-98). A direct child `<template data-card>` is the card.
  *
  * `min-items="3"` shows nothing (and reports nothing) when fewer items than that were found;
@@ -78,7 +80,7 @@ export class BvRecommended extends RecommendWidget {
     const n = this.seq;
     const opts = { ...fallbackOpts(this), ...pagingOpts(this) };
     const paged = pagedSdk(sdk, opts);
-    await super.render(paged.sdk);
+    await super.render(levelSdk(paged.sdk)); // reports the signal level of the answer (RC-60)
     const first = paged.last();
     if (n !== this.seq || !first?.length || !first.nextCursor) return;
     if (this.getAttribute("paging")?.trim().toLowerCase() === "false") return;
