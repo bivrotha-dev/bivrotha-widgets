@@ -6,7 +6,10 @@ import { build } from "esbuild";
 // In the monorepo the SDK source is used (the build does not wait for the SDK's own build); in the
 // standalone mirror the published `@bivrotha/sdk` package resolves.
 const template = fileURLToPath(new URL("../../js/src/slots/template.ts", import.meta.url));
-const alias = existsSync(template) ? { "@bivrotha/sdk/template": template } : {};
+const embed = fileURLToPath(new URL("../../js/src/embed.ts", import.meta.url));
+const alias = existsSync(template)
+  ? { "@bivrotha/sdk/template": template, "@bivrotha/sdk/embed": embed }
+  : {};
 
 mkdirSync("dist", { recursive: true });
 await build({

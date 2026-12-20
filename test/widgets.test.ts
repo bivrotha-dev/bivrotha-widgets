@@ -543,3 +543,74 @@ test("no $exposure for a subject that was not assigned, or a slot without an exp
   expect(track.mock.calls.some(([n]) => n === "$exposure")).toBe(false);
   vi.unstubAllGlobals();
 });
+
+// MK-83: a widget on a page of another site (embed mode): no SDK on the page, no storage, no id,
+// drawn in a shadow root.
+test("recommended in embed mode uses the token, sends no id and draws in a shadow root", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const calls: { url: string; init: RequestInit }[] = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      const body = String(init.body);
+      if (url.includes("/v1/recommend"))
+        return new Response(
+          JSON.stringify({
+            recId: "r1",
+            strategy: "similar",
+            slot: "more-from-shop",
+            items: [{ itemId: "a", title: "A", url: "/p/a" }],
+          }),
+        );
+      expect(body).toContain("recommendation_");
+      return new Response("{}", { status: 202 });
+    }),
+  );
+  const host = document.createElement("div");
+  host.innerHTML = `<bv-recommended embed-key="bvp_k" embed-token="e1.x.y" embed-endpoint="https://edge.example" slot-id="more-from-shop" strategy="similar" item-id="sku-1">fallback</bv-recommended>`;
+  const el = host.firstElementChild as HTMLElement;
+  document.body.append(el);
+  await tick();
+  await tick();
+  expect(el.shadowRoot).not.toBeNull();
+  expect(el.shadowRoot?.querySelectorAll("a")).toHaveLength(1);
+  expect(el.querySelector("a")).toBeNull(); // nothing in the light tree
+  expect(el.dataset.state).toBe("ready");
+  const first = calls[0];
+  expect(first?.url).toBe("https://edge.example/v1/recommend?k=bvp_k&e=e1.x.y");
+  expect(first?.init.credentials).toBe("omit");
+  expect(JSON.parse(String(first?.init.body))).toMatchObject({
+    slot: "more-from-shop",
+    strategy: "similar",
+    itemId: "sku-1",
+  });
+  // recommendation_shown went out with no id; a click reports the item
+  const shown = calls.find((c) => String(c.init.body).includes("recommendation_shown"));
+  expect(shown).toBeDefined();
+  expect(String(shown?.init.body)).not.toContain("subject");
+  el.shadowRoot?.querySelector("a")?.dispatchEvent(new Event("click", { bubbles: true, composed: true }));
+  await tick();
+  const clicked = calls.find((c) => String(c.init.body).includes("recommendation_clicked"));
+  expect(JSON.parse(String(clicked?.init.body)).attributes).toMatchObject({
+    recId: "r1",
+    itemId: "a",
+    position: 0,
+  });
+  vi.unstubAllGlobals();
+});
+
+test("an embed widget keeps its light children when the answer is empty", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [] }))));
+  const host = document.createElement("div");
+  host.innerHTML = `<bv-recommended embed-key="k" embed-token="t" slot-id="s">fallback</bv-recommended>`;
+  const el = host.firstElementChild as HTMLElement;
+  document.body.append(el);
+  await tick();
+  await tick();
+  expect(el.dataset.state).toBe("empty");
+  expect(el.textContent).toBe("fallback");
+  expect(el.shadowRoot?.querySelector("slot")).not.toBeNull();
+  vi.unstubAllGlobals();
+});
