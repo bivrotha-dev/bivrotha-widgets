@@ -10,6 +10,12 @@ const levelOf = (v: unknown): string | undefined =>
 const itemLevel = (i: Item | undefined): string | undefined =>
   i && typeof i.reason === "object" ? levelOf((i.reason as { level?: unknown }).level) : undefined;
 
+/** `{ level }` of an item that has one, else nothing: spread it into the props of its click. */
+export const levelOfItem = (i: Item): { level?: string } => {
+  const level = itemLevel(i);
+  return level ? { level } : {};
+};
+
 /** The level of an answer: `signalLevel`, else the level of its first item. */
 export const answerLevel = (recs: Recs | undefined): string | undefined =>
   recs ? levelOf((recs as { signalLevel?: unknown }).signalLevel) ?? itemLevel(recs[0]) : undefined;

@@ -296,6 +296,29 @@ test("a click on a templated card reports recommendation_clicked, a data-bv-igno
   vi.unstubAllGlobals();
 });
 
+test("a click carries the signal level of its own item, not of the first one (RC-60)", async () => {
+  vi.stubGlobal("IntersectionObserver", undefined);
+  const track = vi.fn();
+  const items = cards().map((c, i) => ({
+    ...c,
+    reason: { code: "x", text: "t", level: i ? "cluster" : "product" },
+  }));
+  const el = mount(`<bv-recommended slot-id="home">${cardHtml}</bv-recommended>`, {
+    features: async () => ({}),
+    recommend: async () => items,
+    track,
+  });
+  await tick();
+  const span = el.querySelectorAll("a")[1]?.querySelector("span");
+  span?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  expect(track).toHaveBeenCalledWith(
+    "recommendation_clicked",
+    expect.objectContaining({ itemId: "2", level: "cluster" }),
+    EMBED,
+  );
+  vi.unstubAllGlobals();
+});
+
 test("bv:click is cancelable: preventDefault stops the navigation, the click is still reported", async () => {
   const track = vi.fn();
   const el = mount(`<bv-recommended slot-id="home"></bv-recommended>`, {
