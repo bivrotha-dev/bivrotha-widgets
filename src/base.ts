@@ -19,6 +19,8 @@ export interface RecommendOpts {
   client?: string;
   /** Where the widget is shown (MK-86): the `surface` attribute, `embed` when absent. */
   surface?: string;
+  /** The `nextCursor` of the answer before (RC-50): the next page of the same list; only `limit` and `fields` go with it. */
+  cursor?: string;
 }
 /** The per-call options the widgets pass to `track`: their events carry the same surface. */
 export interface TrackOpts {
@@ -54,6 +56,8 @@ export type Recs = Item[] & {
   personalized?: boolean | undefined;
   fallback?: string | undefined;
   searchId?: string | undefined;
+  /** Paged answers (RC-50): the cursor of the next page; absent on the last. */
+  nextCursor?: string | undefined;
 };
 export interface Item {
   id: string;
@@ -360,7 +364,8 @@ export abstract class RecommendWidget extends Widget {
   ];
   protected abstract readonly defaultLimit: number;
   private card?: HTMLTemplateElement;
-  private items: Item[] = [];
+  /** The cards shown, in order; a paged list appends each page (RC-50). */
+  protected items: Item[] = [];
   private meta: Feedback = {
     recId: undefined,
     slot: undefined,
@@ -385,7 +390,7 @@ export abstract class RecommendWidget extends Widget {
   /** Runs after the cards are written (the rail adds its heading). */
   protected decorate() {}
 
-  protected async render(sdk: Sdk) {
+  protected async render(sdk: Sdk): Promise<void> {
     const n = this.seq;
     const req = requestOf(this, this.defaultLimit);
     const recs = await sdk.recommend({ ...req, client: "widgets" });
@@ -421,6 +426,8 @@ export abstract class RecommendWidget extends Widget {
       "recommendation_clicked",
       {
         ...this.meta,
+        // in a blended list the click belongs to the component that supplied the item (RC-58)
+        strategy: this.meta.strategy === "mix" && item.strategy ? item.strategy : this.meta.strategy,
         itemId: id,
         position: this.items.indexOf(item), // 0-based rank in the answer
       },
