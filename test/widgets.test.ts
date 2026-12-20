@@ -416,6 +416,7 @@ test("the query and search-id attributes are sent, and the shown and clicked eve
   await tick();
   expect(recommend).toHaveBeenCalledWith({
     slot: "search",
+    client: "widgets", // RC-P38 names the caller
     query: "501 jeans",
     searchId: "s-1",
     limit: 6,
