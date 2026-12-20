@@ -45,8 +45,15 @@ test("a group asks once for all its rails and gives each its own answer (RC-48)"
   expect(recommendBatch).toHaveBeenCalledTimes(1);
   expect(recommendBatch).toHaveBeenCalledWith({
     requests: [
-      { slot: "hero", limit: 2, minItems: 1, fallbacks: ["popular"], topUp: true },
-      { slot: "more", limit: 8 },
+      {
+        slot: "hero",
+        limit: 2,
+        surface: "embed",
+        minItems: 1,
+        fallbacks: ["popular"],
+        topUp: true,
+      },
+      { slot: "more", limit: 8, surface: "embed" },
     ],
     dedupe: true,
     client: "widgets",
@@ -56,6 +63,7 @@ test("a group asks once for all its rails and gives each its own answer (RC-48)"
   expect(track).toHaveBeenCalledWith(
     "recommendation_shown",
     expect.objectContaining({ recId: "r2", itemIds: ["c"] }),
+    { surface: "embed" },
   );
 });
 
@@ -105,6 +113,7 @@ test('min-items, fallbacks and top-up go into the body; fallbacks="" means none 
   expect(recommend).toHaveBeenCalledWith({
     slot: "s",
     limit: 6,
+    surface: "embed",
     client: "widgets",
     minItems: 3,
     fallbacks: [],

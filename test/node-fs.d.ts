@@ -2,3 +2,5 @@
 declare module "node:fs" {
   export function readFileSync(p: URL | string, enc: "utf8"): string;
 }
+
+declare const process: { cwd(): string };
