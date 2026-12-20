@@ -602,7 +602,17 @@ export class BvPreferenceCentre extends Widget {
         el,
         button,
         text: own,
-        correct: (key, value) => prefs.set({ aspects: { [key]: value } }),
+        // A value is stated under the aspect key (one record with the preference, PF-71); null
+        // (unknown) and an aspect that is not declarable (422) go through the `aspects` map.
+        correct: async (key, value) => {
+          const viaMap = () => prefs.set({ aspects: { [key]: value } });
+          if (value === null) return viaMap();
+          try {
+            return (await prefs.set({ [key]: value })) ?? (await viaMap());
+          } catch {
+            return viaMap();
+          }
+        },
         undo: (key) => clearAspect({ aspect: key }),
         refresh: () => this.render(sdk),
       });
