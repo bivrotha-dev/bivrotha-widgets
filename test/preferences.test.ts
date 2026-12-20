@@ -201,7 +201,12 @@ test("lists the wearers with their sizes and removes one through the SDK (PF-20)
   const remove = vi.fn(async () => ({}));
   const set = vi.fn(async () => ({}));
   const wearers = [
-    { id: "mia", label: "Mia", relation: "child", sizes: { "footwear.size_kids": ["3Y"], "apparel.top": ["3Y", "M"] } },
+    {
+      id: "mia",
+      label: "Mia",
+      relation: "child",
+      sizes: { "footwear.size_kids": ["3Y"], "apparel.top": ["3Y", "M"] },
+    },
     { id: "rex", label: "Rex <b>", relation: "pet", stale: true },
   ];
   const sdk = {

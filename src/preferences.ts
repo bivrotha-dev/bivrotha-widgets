@@ -320,10 +320,13 @@ export class BvPreferenceCentre extends Widget {
     // PF-75: an entry that expires reads "Zeta (until 31 Jan 2027)"
     const valueText = (k: string) => {
       const e = stated[k]?.entries;
-      if (!e?.some((x) => x.expiresAt)) return showLines(defs[k], stated[k]?.value, locale).join("; ");
+      if (!e?.some((x) => x.expiresAt))
+        return showLines(defs[k], stated[k]?.value, locale).join("; ");
       return e
         .map((x) =>
-          x.expiresAt ? `${x.value} (until ${new Date(x.expiresAt).toLocaleDateString()})` : x.value,
+          x.expiresAt
+            ? `${x.value} (until ${new Date(x.expiresAt).toLocaleDateString()})`
+            : x.value,
         )
         .join(", ");
     };
