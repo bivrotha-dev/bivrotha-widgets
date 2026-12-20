@@ -69,6 +69,10 @@ export interface Item {
   title?: string;
   url?: string;
   image?: string;
+  /** Every image of the item (RC-30); `hover-image` on the widget swaps to the second on hover or focus. */
+  images?: string[];
+  imageWidth?: number;
+  imageHeight?: number;
   recId?: string;
   strategy?: string;
   slot?: string;
@@ -303,7 +307,7 @@ export function cardFields(it: Item): Record<string, unknown> {
 }
 
 /** Builds the built-in card list with DOM APIs only (no innerHTML). */
-function builtInCards(items: Item[]): HTMLUListElement {
+function builtInCards(items: Item[], hover = false): HTMLUListElement {
   const ul = document.createElement("ul");
   ul.className = "bv-list";
   for (const [position, it] of items.entries()) {
@@ -322,6 +326,27 @@ function builtInCards(items: Item[]): HTMLUListElement {
       i.src = img;
       i.alt = "";
       i.loading = "lazy";
+      // the stated size reserves the space, so the page does not jump when the image arrives (RC-30)
+      const w = Number(it.imageWidth);
+      const h = Number(it.imageHeight);
+      if (w > 0 && h > 0) {
+        i.width = w;
+        i.height = h;
+      }
+      // hover-image: the second image of the item shows while the card is hovered or focused
+      const second = hover && Array.isArray(it.images) ? safeUrl(it.images[1]) : undefined;
+      if (second) {
+        const swap = (to: string) => () => {
+          i.src = to;
+        };
+        for (const [on, off] of [
+          ["mouseenter", "mouseleave"],
+          ["focusin", "focusout"],
+        ] as const) {
+          a.addEventListener(on, swap(second));
+          a.addEventListener(off, swap(img));
+        }
+      }
       a.append(i);
     }
     const t = document.createElement("span");
@@ -343,8 +368,11 @@ export function renderItems(
   host: HTMLElement | ShadowRoot,
   items: Item[],
   card?: HTMLTemplateElement,
+  hover = false,
 ) {
-  host.replaceChildren(card ? renderTemplate(card, items.map(cardFields)) : builtInCards(items));
+  host.replaceChildren(
+    card ? renderTemplate(card, items.map(cardFields)) : builtInCards(items, hover),
+  );
   styleOnce(typeof ShadowRoot !== "undefined" && host instanceof ShadowRoot ? host : undefined);
 }
 
@@ -451,7 +479,7 @@ export abstract class RecommendWidget extends Widget {
       this.emit("bv:empty", { slot: this.meta.slot, fallback: recs.fallback });
       return;
     }
-    renderItems(this.shadowRoot ?? this, this.items, this.card);
+    renderItems(this.shadowRoot ?? this, this.items, this.card, this.hasAttribute("hover-image"));
     this.markPainted();
     this.decorate();
     this.dataset.state = "ready";
