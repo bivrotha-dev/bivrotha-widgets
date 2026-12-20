@@ -173,7 +173,8 @@ export function reportShown(
       { ...feedback(items, slot), ...extra },
       { surface: surfaceOf(host) },
     );
-  const cards = [...host.querySelectorAll("[data-bv-item]")];
+  // an embed widget (MK-83) paints into its shadow root
+  const cards = [...(host.shadowRoot ?? host).querySelectorAll("[data-bv-item]")];
   if (typeof IntersectionObserver === "undefined" || !cards.length) {
     send({ itemIds });
     onSent?.();
@@ -258,12 +259,19 @@ export abstract class Widget extends HTMLElement {
     this.painted = true;
   }
   protected restore() {
-    if (this.painted && this.original) this.replaceChildren(...this.original);
+    if (this.painted && this.original) {
+      if (this.shadowRoot) this.shadowRoot.replaceChildren(document.createElement("slot"));
+      else this.replaceChildren(...this.original);
+    }
     this.painted = false;
+  }
+  /** The SDK this element talks to: the injected one, else `window.bivrotha`. */
+  protected resolveSdk(): Sdk | undefined {
+    return this.sdk ?? (globalThis as Global).bivrotha;
   }
 
   private async load() {
-    const sdk = this.sdk ?? (globalThis as Global).bivrotha;
+    const sdk = this.resolveSdk();
     if (!sdk) return;
     const n = ++this.seq;
     this.dataset.state = "loading";
@@ -331,9 +339,13 @@ function builtInCards(items: Item[]): HTMLUListElement {
  * one (`{field}` in attributes, `[data-bv-field]` text, URLs scheme-checked, `on*` removed), else
  * the built-in list.
  */
-export function renderItems(host: HTMLElement, items: Item[], card?: HTMLTemplateElement) {
+export function renderItems(
+  host: HTMLElement | ShadowRoot,
+  items: Item[],
+  card?: HTMLTemplateElement,
+) {
   host.replaceChildren(card ? renderTemplate(card, items.map(cardFields)) : builtInCards(items));
-  styleOnce();
+  styleOnce(typeof ShadowRoot !== "undefined" && host instanceof ShadowRoot ? host : undefined);
 }
 
 /** The host's direct child `<template data-card>`, if any. */
@@ -349,9 +361,25 @@ const CSS = `:where(bv-recommended,bv-rail) .bv-list{list-style:none;margin:0;pa
 :where(bv-rail) .bv-list{grid-auto-flow:column;grid-auto-columns:var(--bv-card-width,160px)}
 :where(bv-recommended,bv-rail) .bv-link{display:block;color:inherit;text-decoration:none}
 :where(bv-recommended,bv-rail) .bv-image{display:block;width:100%;aspect-ratio:var(--bv-image-ratio,1/1);object-fit:cover}`;
+// In a shadow root the host's tag is not part of the tree, so the rules of bv-recommended (the only
+// widget with an embed mode) lose their prefix.
+const SHADOW_CSS = CSS.split("\n")
+  .filter((l) => l.includes("bv-recommended"))
+  .join("\n")
+  .replaceAll(/:where\([a-z,-]+\) /g, "");
 let sheet: CSSStyleSheet | undefined;
-function styleOnce() {
+let shadowSheet: CSSStyleSheet | undefined;
+function styleOnce(root?: ShadowRoot) {
   try {
+    if (root) {
+      if (!shadowSheet) {
+        shadowSheet = new CSSStyleSheet();
+        shadowSheet.replaceSync(SHADOW_CSS);
+      }
+      if (!root.adoptedStyleSheets.includes(shadowSheet))
+        root.adoptedStyleSheets = [...root.adoptedStyleSheets, shadowSheet];
+      return;
+    }
     if (!sheet) {
       sheet = new CSSStyleSheet();
       sheet.replaceSync(CSS);
@@ -423,7 +451,7 @@ export abstract class RecommendWidget extends Widget {
       this.emit("bv:empty", { slot: this.meta.slot, fallback: recs.fallback });
       return;
     }
-    renderItems(this, this.items, this.card);
+    renderItems(this.shadowRoot ?? this, this.items, this.card);
     this.markPainted();
     this.decorate();
     this.dataset.state = "ready";
@@ -433,15 +461,16 @@ export abstract class RecommendWidget extends Widget {
   }
 
   private clicked(e: Event) {
-    const target = e.target as Element | null;
+    // inside a shadow root (embed mode) the listener on the host sees the host as target
+    const target = ((this.shadowRoot && e.composedPath?.()[0]) || e.target) as Element | null;
     const card = target?.closest?.("[data-bv-item]");
-    if (!card || !this.contains(card)) return;
+    if (!card || !(this.shadowRoot ?? this).contains(card)) return;
     const skip = target?.closest?.("[data-bv-ignore]");
     if (skip && card.contains(skip)) return;
     const id = card.getAttribute("data-bv-item");
     const item = this.items.find((i) => i.id === id);
     if (!item) return;
-    (this.sdk ?? (globalThis as Global).bivrotha)?.track?.(
+    this.resolveSdk()?.track?.(
       "recommendation_clicked",
       {
         ...this.meta,

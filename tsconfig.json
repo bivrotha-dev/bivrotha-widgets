@@ -19,6 +19,9 @@
     "paths": {
       "@bivrotha/sdk/template": [
         "../js/src/slots/template.ts"
+      ],
+      "@bivrotha/sdk/embed": [
+        "../js/src/embed.ts"
       ]
     }
   },
