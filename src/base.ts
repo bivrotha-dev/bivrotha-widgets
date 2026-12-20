@@ -359,7 +359,7 @@ export abstract class RecommendWidget extends Widget {
     "fields",
   ];
   protected abstract readonly defaultLimit: number;
-  private card?: HTMLTemplateElement;
+  private card?: HTMLTemplateElement | undefined;
   private items: Item[] = [];
   private meta: Feedback = {
     recId: undefined,
