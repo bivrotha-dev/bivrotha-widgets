@@ -1,4 +1,5 @@
 import { renderTemplate } from "@bivrotha/sdk/template";
+import { exploredIds } from "./rc-p23-explored";
 
 /** The recommend body the widgets send (the full body is in docs/recommendations.md). */
 export interface RecommendOpts {
@@ -83,6 +84,8 @@ export interface Item {
   reason?: { code?: string; text?: string } | string;
   /** True on an item placed by `sponsored` (RC-69): the widget labels it. */
   sponsored?: boolean;
+  /** True on an item an exposure rule's exploration position added (RC-55). */
+  exploration?: boolean;
   attributes?: Record<string, unknown>;
   [k: string]: unknown;
 }
@@ -178,6 +181,7 @@ export function reportShown(
   // RC-69: a sponsored item is its own list, so the report keeps it out of the organic counts
   const paid = items.filter((i) => i.sponsored).map((i) => i.id);
   const itemIds = paid.length ? everyId.filter((id) => !paid.includes(id)) : everyId;
+  const explored = exploredIds(items);
   const send = (extra: Record<string, unknown>) =>
     sdk.track?.(
       "recommendation_shown",
@@ -185,6 +189,7 @@ export function reportShown(
         ...feedback(items, slot),
         ...extra,
         ...(paid.length && extra.itemIds ? { sponsoredItemIds: paid } : {}),
+        ...(explored.length && extra.itemIds ? { exploredItemIds: explored } : {}),
       },
       { surface: surfaceOf(host) },
     );
