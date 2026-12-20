@@ -1,8 +1,8 @@
-import { define, type Sdk, Widget } from "./base";
 import { type AffinityEntry, type AspectEntry, aspectView } from "./aspect-view";
+import { define, type Sdk, Widget } from "./base";
 import { arrange, definitionMap, labelOf, showLines } from "./preference-present";
-import { type WearersApi, wearerRows, wearersSection } from "./wearers";
 import catalogue from "./preference-strings.json";
+import { type WearersApi, wearerRows, wearersSection } from "./wearers";
 
 /**
  * <bv-preference-centre heading="What we know about you">
@@ -462,9 +462,7 @@ export class BvPreferenceCentre extends Widget {
     const include = withAspects ? ["interests", "aspects", "affinities"] : ["interests"];
     const [stored, doc, registry] = await Promise.all([
       prefs.get({ definitions: true }),
-      sdk.profile
-        ? sdk.profile({ include }).catch(() => null)
-        : Promise.resolve(null),
+      sdk.profile ? sdk.profile({ include }).catch(() => null) : Promise.resolve(null),
       tp?.topics ? tp.topics().catch(() => null) : Promise.resolve(null),
     ]);
     const stated = (stored?.preferences ?? {}) as Record<
@@ -506,7 +504,9 @@ export class BvPreferenceCentre extends Widget {
       (stored as { definitions?: Parameters<typeof definitionMap>[0] } | null)?.definitions,
     );
     // the tag when the page names one, else the browser's: a German browser reads Passform
-    const locale = this.getAttribute("lang") || (typeof navigator === "undefined" ? "en" : navigator.language || "en");
+    const locale =
+      this.getAttribute("lang") ||
+      (typeof navigator === "undefined" ? "en" : navigator.language || "en");
 
     const root = el("section");
     root.setAttribute("lang", lang);
@@ -520,7 +520,10 @@ export class BvPreferenceCentre extends Widget {
     // row (PF-73)
     const keys = Object.keys(stated).filter(
       (k) =>
-        k !== "wearers" && k !== "hidden_items" && k !== "aspects" && stated[k]?.source === "stated",
+        k !== "wearers" &&
+        k !== "hidden_items" &&
+        k !== "aspects" &&
+        stated[k]?.source === "stated",
     );
     const hiddenCount = stated.hidden_items?.count ?? 0;
     if (!keys.length && !hiddenCount) told.append(el("li", t("nothing_yet"), "item"));
@@ -532,10 +535,13 @@ export class BvPreferenceCentre extends Widget {
     // PF-75: an entry that expires reads "Zeta (until 31 Jan 2027)"
     const valueText = (k: string) => {
       const e = stated[k]?.entries;
-      if (!e?.some((x) => x.expiresAt)) return showLines(defs[k], stated[k]?.value, locale).join("; ");
+      if (!e?.some((x) => x.expiresAt))
+        return showLines(defs[k], stated[k]?.value, locale).join("; ");
       return e
         .map((x) =>
-          x.expiresAt ? `${x.value} (until ${new Date(x.expiresAt).toLocaleDateString()})` : x.value,
+          x.expiresAt
+            ? `${x.value} (until ${new Date(x.expiresAt).toLocaleDateString()})`
+            : x.value,
         )
         .join(", ");
     };
@@ -569,7 +575,10 @@ export class BvPreferenceCentre extends Widget {
         return v === k ? en : v;
       };
       const statedAspects = stated.aspects?.value;
-      const clearAspect = prefs.clear as (o?: { source?: string; aspect?: string }) => Promise<unknown>;
+      const clearAspect = prefs.clear as (o?: {
+        source?: string;
+        aspect?: string;
+      }) => Promise<unknown>;
       const block = aspectView({
         aspects: (doc?.aspects ?? null) as Record<string, AspectEntry> | null,
         affinities: (doc?.affinities ?? null) as Record<string, AffinityEntry> | null,
@@ -623,7 +632,10 @@ export class BvPreferenceCentre extends Widget {
     actions.append(
       " ",
       button(t("download"), async () => {
-        const data = { profile: await sdk.profile?.({ include }).catch(() => null), preferences: stored };
+        const data = {
+          profile: await sdk.profile?.({ include }).catch(() => null),
+          preferences: stored,
+        };
         const a = el("a") as HTMLAnchorElement;
         a.href = URL.createObjectURL(
           new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),

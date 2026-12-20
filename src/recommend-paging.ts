@@ -1,8 +1,8 @@
 import {
   feedback,
   type Item,
-  type Recs,
   type RecommendOpts,
+  type Recs,
   renderItems,
   reportShown,
   type Sdk,
@@ -89,7 +89,13 @@ export function reportShownByComponent(
   for (const [strategy, at] of groups) {
     const group = Object.assign(
       at.flatMap((i) => items[i] ?? []),
-      { recId: meta.recId, slot: meta.slot, variant: meta.variant, searchId: meta.searchId, strategy },
+      {
+        recId: meta.recId,
+        slot: meta.slot,
+        variant: meta.variant,
+        searchId: meta.searchId,
+        strategy,
+      },
     ) as Recs;
     // reportShown reads its cards from the host: give it this component's cards only
     const part = {
@@ -220,7 +226,8 @@ export function pagedSdk(
               groups.set(s, g);
             }
           if (!groups.size) return target.track?.(name, props, opts);
-          for (const [strategy, g] of groups) target.track?.(name, { ...props, ...g, strategy }, opts);
+          for (const [strategy, g] of groups)
+            target.track?.(name, { ...props, ...g, strategy }, opts);
         };
       const v = Reflect.get(target, key, target) as unknown;
       return typeof v === "function" ? v.bind(target) : v;

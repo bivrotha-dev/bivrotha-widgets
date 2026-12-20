@@ -445,7 +445,8 @@ export abstract class RecommendWidget extends Widget {
     this.items = [...recs];
     this.meta = feedback(recs, req.slot);
     reportExposure(recs, sdk);
-    if (!recs.length) { // nothing to render and no recommendation_shown: the show-nothing arm
+    if (!recs.length) {
+      // nothing to render and no recommendation_shown: the show-nothing arm
       this.restore();
       this.dataset.state = "empty";
       this.emit("bv:empty", { slot: this.meta.slot, fallback: recs.fallback });
@@ -475,7 +476,8 @@ export abstract class RecommendWidget extends Widget {
       {
         ...this.meta,
         // in a blended list the click belongs to the component that supplied the item (RC-58)
-        strategy: this.meta.strategy === "mix" && item.strategy ? item.strategy : this.meta.strategy,
+        strategy:
+          this.meta.strategy === "mix" && item.strategy ? item.strategy : this.meta.strategy,
         itemId: id,
         position: this.items.indexOf(item), // 0-based rank in the answer
       },

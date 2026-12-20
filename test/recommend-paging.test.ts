@@ -59,7 +59,13 @@ test("a blended list reports one recommendation_shown per component (RC-58)", ()
   renderItems(host, items);
   const track = vi.fn();
   const sent = vi.fn();
-  reportShownByComponent(host, items, { features: async () => ({}), recommend: vi.fn(), track }, "home", sent);
+  reportShownByComponent(
+    host,
+    items,
+    { features: async () => ({}), recommend: vi.fn(), track },
+    "home",
+    sent,
+  );
   expect(track).toHaveBeenCalledTimes(2);
   expect(track).toHaveBeenCalledWith(
     "recommendation_shown",
@@ -123,7 +129,13 @@ test("the next page is added when the end of the list scrolls into view (RC-50)"
   const next = vi.fn(async () => pages.shift() as Recs);
   const onPage = vi.fn();
   const stop = startPaging(
-    { el: host, sdk: { features: async () => ({}), recommend: vi.fn(), track }, slot: "home", next, onPage },
+    {
+      el: host,
+      sdk: { features: async () => ({}), recommend: vi.fn(), track },
+      slot: "home",
+      next,
+      onPage,
+    },
     "n1",
     [...first],
   );
@@ -131,8 +143,15 @@ test("the next page is added when the end of the list scrolls into view (RC-50)"
   fire();
   await tick();
   expect(next).toHaveBeenLastCalledWith("n1");
-  expect([...host.querySelectorAll("li")].map((li) => li.getAttribute("data-bv-item"))).toEqual(["a", "b", "c", "d"]);
-  expect([...host.querySelectorAll("li")].map((li) => (li as HTMLElement).dataset.position)).toEqual(["0", "1", "2", "3"]);
+  expect([...host.querySelectorAll("li")].map((li) => li.getAttribute("data-bv-item"))).toEqual([
+    "a",
+    "b",
+    "c",
+    "d",
+  ]);
+  expect(
+    [...host.querySelectorAll("li")].map((li) => (li as HTMLElement).dataset.position),
+  ).toEqual(["0", "1", "2", "3"]);
   expect(host.querySelectorAll("ul")).toHaveLength(1);
   fire();
   await tick();
@@ -160,7 +179,11 @@ test("a failed page stops the loader and leaves the list as it is", async () => 
   const next = vi.fn(async () => {
     throw new Error("offline");
   });
-  startPaging({ el: host, sdk: { features: async () => ({}), recommend: vi.fn() } as Sdk, next }, "n1", [{ id: "a" }]);
+  startPaging(
+    { el: host, sdk: { features: async () => ({}), recommend: vi.fn() } as Sdk, next },
+    "n1",
+    [{ id: "a" }],
+  );
   fire();
   await tick();
   expect(host.querySelectorAll("li")).toHaveLength(1);
@@ -182,10 +205,16 @@ test("without a cursor, or without IntersectionObserver, the first page is the l
 
 test("bv-recommended pages a blended list and sends each click with its item's strategy", async () => {
   const fire = fakeObserver();
-  const page1 = recs([{ id: "a", strategy: "for_you" }, { id: "b", strategy: "newest" }], {
-    strategy: "mix",
-    nextCursor: "n1",
-  });
+  const page1 = recs(
+    [
+      { id: "a", strategy: "for_you" },
+      { id: "b", strategy: "newest" },
+    ],
+    {
+      strategy: "mix",
+      nextCursor: "n1",
+    },
+  );
   const page2 = recs([{ id: "c", strategy: "newest" }], { strategy: "mix" });
   const recommend = vi.fn(async (o: Record<string, unknown>) => (o.cursor ? page2 : page1));
   const track = vi.fn();
@@ -198,7 +227,14 @@ test("bv-recommended pages a blended list and sends each click with its item's s
   document.body.append(el);
   await tick();
   expect(recommend).toHaveBeenCalledWith(
-    expect.objectContaining({ slot: "grid", paging: true, mix: [{ strategy: "for_you", share: 1 }, { strategy: "newest", share: 1 }] }),
+    expect.objectContaining({
+      slot: "grid",
+      paging: true,
+      mix: [
+        { strategy: "for_you", share: 1 },
+        { strategy: "newest", share: 1 },
+      ],
+    }),
   );
   fire();
   await tick();

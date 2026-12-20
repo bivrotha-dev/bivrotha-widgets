@@ -434,7 +434,11 @@ test("only the newest render is written when attributes change quickly", async (
 test("the locale attribute is sent and the reason text of the answer is the card's reason", async () => {
   vi.stubGlobal("IntersectionObserver", undefined);
   const recommend = vi.fn(async () => [
-    { id: "j", recId: "r1", reason: { code: "viewed_together", text: "Les clients qui ont vu A ont aussi vu ceci." } },
+    {
+      id: "j",
+      recId: "r1",
+      reason: { code: "viewed_together", text: "Les clients qui ont vu A ont aussi vu ceci." },
+    },
   ]);
   const el = mount(
     `<bv-recommended slot-id="home" locale="fr"><template data-card><p data-bv-field="reason"></p></template></bv-recommended>`,
@@ -492,7 +496,10 @@ test("$exposure is sent once per answer, also for the arm that shows nothing (RC
   vi.stubGlobal("IntersectionObserver", undefined);
   const exposure = { flagKey: "home-recs", exposed: true };
   const rec = { recId: "r1", strategy: "for_you", slot: "home", ...exposure };
-  const withItems = Object.assign([{ id: "1", title: "One", ...rec }], { ...rec, variant: "treatment" });
+  const withItems = Object.assign([{ id: "1", title: "One", ...rec }], {
+    ...rec,
+    variant: "treatment",
+  });
   const track = vi.fn();
   mount(`<bv-recommended slot-id="home"></bv-recommended>`, {
     features: async () => ({}),
@@ -531,7 +538,8 @@ test("no $exposure for a subject that was not assigned, or a slot without an exp
   const items = [{ id: "1", title: "One", ...base }];
   mount(`<bv-recommended slot-id="home"></bv-recommended>`, {
     features: async () => ({}),
-    recommend: async () => Object.assign([...items], { ...base, flagKey: "f", variant: "a", exposed: false }),
+    recommend: async () =>
+      Object.assign([...items], { ...base, flagKey: "f", variant: "a", exposed: false }),
     track,
   });
   mount(`<bv-recommended slot-id="plain"></bv-recommended>`, {
@@ -589,7 +597,9 @@ test("recommended in embed mode uses the token, sends no id and draws in a shado
   const shown = calls.find((c) => String(c.init.body).includes("recommendation_shown"));
   expect(shown).toBeDefined();
   expect(String(shown?.init.body)).not.toContain("subject");
-  el.shadowRoot?.querySelector("a")?.dispatchEvent(new Event("click", { bubbles: true, composed: true }));
+  el.shadowRoot
+    ?.querySelector("a")
+    ?.dispatchEvent(new Event("click", { bubbles: true, composed: true }));
   await tick();
   const clicked = calls.find((c) => String(c.init.body).includes("recommendation_clicked"));
   expect(JSON.parse(String(clicked?.init.body)).attributes).toMatchObject({
@@ -602,7 +612,10 @@ test("recommended in embed mode uses the token, sends no id and draws in a shado
 
 test("an embed widget keeps its light children when the answer is empty", async () => {
   vi.stubGlobal("IntersectionObserver", undefined);
-  vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ items: [] }))));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify({ items: [] }))),
+  );
   const host = document.createElement("div");
   host.innerHTML = `<bv-recommended embed-key="k" embed-token="t" slot-id="s">fallback</bv-recommended>`;
   const el = host.firstElementChild as HTMLElement;

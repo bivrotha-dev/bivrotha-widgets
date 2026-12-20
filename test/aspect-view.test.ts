@@ -44,7 +44,18 @@ function mount(sdk: unknown, attrs = ""): El {
 const sdkWith = (over: Record<string, unknown> = {}, stated: Record<string, unknown> = {}) => {
   const set = vi.fn(async () => ({}));
   const clear = vi.fn(async () => ({}));
-  const profile = vi.fn(async () => ({ interests: [], aspects, affinities: { "footwear.size_us": { score: 0.6, via: ["apparel.top_size_alpha"], label: "Shoe size", domain: "footwear" } } }));
+  const profile = vi.fn(async () => ({
+    interests: [],
+    aspects,
+    affinities: {
+      "footwear.size_us": {
+        score: 0.6,
+        via: ["apparel.top_size_alpha"],
+        label: "Shoe size",
+        domain: "footwear",
+      },
+    },
+  }));
   return {
     set,
     clear,
@@ -60,7 +71,14 @@ const sdkWith = (over: Record<string, unknown> = {}, stated: Record<string, unkn
 };
 
 test("rows group by domain with a source tag; guesses and unknown ones have their own tags", () => {
-  const r = rows(aspects, { "footwear.size_us": { score: 0.6, via: ["apparel.top_size_alpha"], label: "Shoe size", domain: "footwear" } });
+  const r = rows(aspects, {
+    "footwear.size_us": {
+      score: 0.6,
+      via: ["apparel.top_size_alpha"],
+      label: "Shoe size",
+      domain: "footwear",
+    },
+  });
   expect(r.map((x) => `${x.domain}/${x.label}/${x.source}`)).toEqual([
     "apparel/Top size/activity",
     "demographics/Age band/worked_out",
@@ -121,11 +139,16 @@ test("aspects=off leaves the block out and does not ask for the sections", async
 });
 
 test("'Don't use this' writes null; undo on an unknown row removes the entry", async () => {
-  const { sdk, set, clear } = sdkWith({}, { aspects: { value: { "demographics.birth_date": null }, source: "stated" } });
+  const { sdk, set, clear } = sdkWith(
+    {},
+    { aspects: { value: { "demographics.birth_date": null }, source: "stated" } },
+  );
   const el = mount(sdk);
   await tick();
   await tick();
-  const row = [...el.querySelectorAll('[part="aspect"]')].find((x) => x.textContent?.startsWith("Top size"));
+  const row = [...el.querySelectorAll('[part="aspect"]')].find((x) =>
+    x.textContent?.startsWith("Top size"),
+  );
   (row?.querySelector("button") as HTMLButtonElement).click();
   const dialog = el.querySelector("dialog") as HTMLDialogElement;
   const radios = dialog.querySelectorAll("input[type=radio]");
@@ -145,7 +168,9 @@ test("'Correct it' on an enum aspect writes the chosen member", async () => {
   const el = mount(sdk);
   await tick();
   await tick();
-  const row = [...el.querySelectorAll('[part="aspect"]')].find((x) => x.textContent?.startsWith("Top size"));
+  const row = [...el.querySelectorAll('[part="aspect"]')].find((x) =>
+    x.textContent?.startsWith("Top size"),
+  );
   (row?.querySelector("button") as HTMLButtonElement).click();
   const dialog = el.querySelector("dialog") as HTMLDialogElement;
   const select = dialog.querySelector("select") as HTMLSelectElement;

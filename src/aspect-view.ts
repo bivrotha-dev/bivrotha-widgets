@@ -96,7 +96,10 @@ export const SOURCE_TEXT: Record<RowSource, string> = {
 };
 
 /** The tag of a row, with the labels of what a worked-out value or a guess comes from. */
-export const sourceText = (r: Row, text: (s: RowSource) => string = (s) => SOURCE_TEXT[s]): string =>
+export const sourceText = (
+  r: Row,
+  text: (s: RowSource) => string = (s) => SOURCE_TEXT[s],
+): string =>
   (r.source === "worked_out" || r.source === "guess") && r.from.length
     ? `${text(r.source)}: ${r.from.join(", ")}`
     : text(r.source);
@@ -165,7 +168,11 @@ export interface AspectViewOptions {
 /** The block, or null when there is nothing to show. */
 export function aspectView(o: AspectViewOptions): HTMLElement | null {
   const stated = o.stated ?? {};
-  const corrected = new Set(Object.entries(stated).filter(([, v]) => v !== null).map(([k]) => k));
+  const corrected = new Set(
+    Object.entries(stated)
+      .filter(([, v]) => v !== null)
+      .map(([k]) => k),
+  );
   const all = rows(o.aspects, o.affinities, corrected);
   if (!all.length) return null;
   const { el, text } = o;
@@ -213,7 +220,10 @@ export function aspectView(o: AspectViewOptions): HTMLElement | null {
       s.setAttribute("aria-label", `${text("aspect_new_value", "New value")}: ${r.label}`);
       if (kind !== "multiselect") s.append(el("option", "") as HTMLOptionElement);
       for (const v of kind === "boolean" ? ["true", "false"] : (r.values ?? [])) {
-        const op = el("option", kind === "boolean" ? (v === "true" ? "Yes" : "No") : v) as HTMLOptionElement;
+        const op = el(
+          "option",
+          kind === "boolean" ? (v === "true" ? "Yes" : "No") : v,
+        ) as HTMLOptionElement;
         op.value = v;
         s.append(op);
       }
@@ -271,7 +281,8 @@ export function aspectView(o: AspectViewOptions): HTMLElement | null {
     }
     const li = el("li", `${r.label}: ${show(r.value)} `, "aspect");
     li.append(el("span", `(${sourceText(r, label)}) `, "source"));
-    if (r.source === "corrected") li.append(o.button(text("aspect_undo", "Undo"), () => o.undo(r.key)));
+    if (r.source === "corrected")
+      li.append(o.button(text("aspect_undo", "Undo"), () => o.undo(r.key)));
     else {
       const b = el("button", text("aspect_wrong", "This is wrong"), "button") as HTMLButtonElement;
       b.type = "button";
@@ -282,7 +293,11 @@ export function aspectView(o: AspectViewOptions): HTMLElement | null {
   };
   for (const r of shown) draw(r);
   if (known.length > MAX_ROWS) {
-    const more = el("button", `${text("aspect_show_all", "Show all")} ${known.length}`, "button") as HTMLButtonElement;
+    const more = el(
+      "button",
+      `${text("aspect_show_all", "Show all")} ${known.length}`,
+      "button",
+    ) as HTMLButtonElement;
     more.type = "button";
     more.addEventListener("click", () => {
       for (const r of known.slice(MAX_ROWS)) draw(r);

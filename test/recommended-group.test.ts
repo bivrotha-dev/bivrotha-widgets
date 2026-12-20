@@ -95,7 +95,7 @@ test("an SDK without recommendBatch is asked rail by rail, and dedupe drops a sh
   expect(ids).toEqual(["a", "b", "c"]);
 });
 
-test("min-items, fallbacks and top-up go into the body; fallbacks=\"\" means none (RC-51)", async () => {
+test('min-items, fallbacks and top-up go into the body; fallbacks="" means none (RC-51)', async () => {
   const recommend = vi.fn(async () => []);
   mount(`<bv-recommended slot-id="s" min-items="3" fallbacks="" top-up="false"></bv-recommended>`, {
     features: async () => ({}),
