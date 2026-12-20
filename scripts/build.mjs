@@ -1,4 +1,4 @@
-// One self-registering ESM bundle per widget so each can be lazy-loaded alone, and `index` with all four.
+// One self-registering ESM bundle per widget so each can be lazy-loaded alone, and `index` with all of them.
 import { existsSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
@@ -15,6 +15,7 @@ await build({
     "personalised-hero": "src/hero.ts",
     "content-rail": "src/rail.ts",
     "preference-centre": "src/preferences.ts",
+    "aspect-form": "src/aspect-form.ts",
     index: "src/index.ts",
   },
   outdir: "dist",

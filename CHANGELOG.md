@@ -6,6 +6,7 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 
 ### Added
 
+- `<bv-aspect-form keys="...">` (PF-57): asks for aspects. It reads the public question descriptors (`GET /api/v1/aspects/questions`), draws one native control per aspect (checkbox, select, checkboxes for several, number, date, text), prefills from the visitor's profile and, on submit, calls `trait()` with only the changed values, which stores them as stated. Aspects that need explicit consent are left out unless `explicit-consent="<category>"` names it; aspects that cannot be asked are skipped. Fires `bv-aspect-form:saved`.
 - `bv-recommended` and `bv-rail` call `sdk.recommend` with `client: "widgets"`, so the SDK sends `X-Bivrotha-Client: widgets/<version>` and the edge counts the calls for the usage numbers in `GET /api/v1/billing` (`recommend.widget`). With no personalization consent the SDK makes the call a cacheable `GET`.
 - `bv-recommended` and `bv-rail` observe each item (half visible): `recommendation_shown` carries
   `viewedItemIds`, the ids in view when the list first appeared, and one more `recommendation_shown`

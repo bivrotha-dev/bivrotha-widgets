@@ -21,6 +21,10 @@
       "types": "./dist/types/preferences.d.ts",
       "default": "./dist/preference-centre.js"
     },
+    "./aspect-form": {
+      "types": "./dist/types/aspect-form.d.ts",
+      "default": "./dist/aspect-form.js"
+    },
     "./package.json": "./package.json"
   },
   "publishConfig": { "access": "public" },
