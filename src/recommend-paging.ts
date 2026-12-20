@@ -3,6 +3,7 @@ import {
   type Item,
   type Recs,
   type RecommendOpts,
+  cardOptions,
   renderItems,
   reportShown,
   type Sdk,
@@ -157,7 +158,7 @@ export function startPaging(
       // render the page on its own, report it there, then move its cards into the list
       const tmp = document.createElement("div");
       tmp.setAttribute("surface", surfaceOf(h.el));
-      renderItems(tmp, [...recs], h.card);
+      renderItems(tmp, [...recs], h.card, cardOptions(h.el));
       for (const c of tmp.querySelectorAll<HTMLElement>("[data-bv-item]")) {
         const at = c.dataset.position;
         if (at !== undefined) c.dataset.position = String(shown + Number(at));
