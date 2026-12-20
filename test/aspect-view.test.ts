@@ -149,7 +149,7 @@ test("'Don't use this' writes null; undo on an unknown row removes the entry", a
   const row = [...el.querySelectorAll('[part="aspect"]')].find((x) =>
     x.textContent?.startsWith("Top size"),
   );
-  (row?.querySelector("button") as HTMLButtonElement).click();
+  (row?.querySelector("button") as HTMLButtonElement)?.click();
   const dialog = el.querySelector("dialog") as HTMLDialogElement;
   const radios = dialog.querySelectorAll("input[type=radio]");
   (radios[1] as HTMLInputElement).checked = true;
@@ -171,7 +171,7 @@ test("'Correct it' on an enum aspect writes the chosen member", async () => {
   const row = [...el.querySelectorAll('[part="aspect"]')].find((x) =>
     x.textContent?.startsWith("Top size"),
   );
-  (row?.querySelector("button") as HTMLButtonElement).click();
+  (row?.querySelector("button") as HTMLButtonElement)?.click();
   const dialog = el.querySelector("dialog") as HTMLDialogElement;
   const select = dialog.querySelector("select") as HTMLSelectElement;
   select.value = "l";
