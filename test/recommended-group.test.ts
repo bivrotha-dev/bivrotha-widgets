@@ -40,7 +40,8 @@ test("a group asks once for all its rails and gives each its own answer (RC-48)"
      </bv-recommended-group>`,
     { features: async () => ({}), recommend, recommendBatch, track },
   );
-  await tick();
+  // wait for the answer instead of a fixed pause: the batch is flushed from a timer a slow runner can delay
+  await vi.waitFor(() => expect(el.querySelectorAll("bv-rail li")).toHaveLength(1));
   expect(recommend).not.toHaveBeenCalled();
   expect(recommendBatch).toHaveBeenCalledTimes(1);
   expect(recommendBatch).toHaveBeenCalledWith({
