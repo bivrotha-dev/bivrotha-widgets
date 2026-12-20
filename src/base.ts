@@ -63,7 +63,7 @@ export interface Item {
 }
 
 /**
- * Reads slot-id, catalog, strategy, item-id, owner, query, search-id, limit and fields attributes into a
+ * Reads slot-id, catalog, strategy, item-id, owner, query, search-id, locale (the language of the reason text), limit and fields attributes into a
  * recommend body.
  */
 export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
@@ -75,6 +75,7 @@ export function requestOf(el: HTMLElement, limit: number): RecommendOpts {
     itemId: "item-id",
     query: "query",
     searchId: "search-id",
+    locale: "locale",
   };
   for (const [k, a] of Object.entries(attrs) as [keyof typeof attrs, string][]) {
     const v = el.getAttribute(a);
@@ -337,6 +338,7 @@ export abstract class RecommendWidget extends Widget {
     "item-id",
     "query",
     "search-id",
+    "locale",
     "limit",
     "fields",
   ];
