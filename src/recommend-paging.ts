@@ -215,10 +215,12 @@ export function pagedSdk(
           return last;
         };
       if (key === "track" && target.track)
-        return (name: string, props?: Record<string, unknown>, opts?: TrackOpts) => {
+        return (...args: [string, Record<string, unknown>?, TrackOpts?]) => {
+          const [name, props, opts] = args;
           const by = new Map((last ?? []).map((i) => [i.id, i.strategy]));
+          // anything but a mix's recommendation_shown is forwarded exactly as called
           if (name !== "recommendation_shown" || last?.strategy !== "mix" || !props)
-            return target.track?.(name, props, opts);
+            return target.track?.(...args);
           const groups = new Map<string, Record<string, string[]>>();
           for (const field of ["itemIds", "viewedItemIds"] as const)
             for (const id of (props[field] as string[] | undefined) ?? []) {
