@@ -95,6 +95,7 @@ export function reportShownByComponent(
         slot: meta.slot,
         variant: meta.variant,
         searchId: meta.searchId,
+        catalog: meta.catalog,
         strategy,
       },
     ) as Recs;

@@ -67,6 +67,8 @@ export type Recs = Item[] & {
   personalized?: boolean | undefined;
   fallback?: string | undefined;
   searchId?: string | undefined;
+  /** The catalog the answer was read from (RC-28). */
+  catalog?: string | undefined;
   /** Paged answers (RC-50): the cursor of the next page; absent on the last. */
   nextCursor?: string | undefined;
 };
@@ -145,6 +147,8 @@ export interface Feedback {
   strategy: string | undefined;
   variant: string | undefined;
   searchId: string | undefined;
+  /** The catalog the answer was read from (RC-28): the events count in that catalog only. */
+  catalog: string | undefined;
 }
 export const feedback = (items: Recs, slot: string | undefined): Feedback => {
   const first = items[0];
@@ -154,6 +158,7 @@ export const feedback = (items: Recs, slot: string | undefined): Feedback => {
     strategy: items.strategy ?? first?.strategy,
     variant: items.variant ?? first?.variant,
     searchId: items.searchId ?? first?.searchId,
+    catalog: items.catalog ?? (first?.catalog as string | undefined),
   };
 };
 
@@ -538,6 +543,7 @@ export abstract class RecommendWidget extends Widget {
     strategy: undefined,
     variant: undefined,
     searchId: undefined,
+    catalog: undefined,
   };
   private stopShown?: () => void;
 
