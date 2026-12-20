@@ -9,8 +9,8 @@ import {
   type Sdk,
 } from "./base";
 import { NETWORK_INTERESTS_ATTRIBUTES, networkInterestsSdk } from "./network-interests";
-import { ANCHOR_ATTRIBUTES, anchorOpts } from "./rc-p24-anchors";
 import { DISPLAY_ATTRIBUTES, displayOpts } from "./rc-p9-display";
+import { ANCHOR_ATTRIBUTES, anchorOpts } from "./rc-p24-anchors";
 import { FALLBACK_ATTRIBUTES, fallbackOpts } from "./recommend-options";
 import { PAGING_ATTRIBUTES, pagedSdk, pagingOpts, startPaging } from "./recommend-paging";
 import { levelSdk } from "./signal-level";

@@ -1,7 +1,7 @@
 import { renderTemplate } from "@bivrotha/sdk/template";
 import { itemHref } from "./mk-p46-offer-link";
-import { exploredIds } from "./rc-p23-explored";
 import { dropBadge, formatDisplayPrice } from "./rc-p9-display";
+import { exploredIds } from "./rc-p23-explored";
 import { levelOfItem } from "./signal-level";
 
 /** The recommend body the widgets send (the full body is in docs/recommendations.md). */
@@ -433,7 +433,8 @@ export function cardOptions(el: HTMLElement): CardOptions {
     !el.hasAttribute("embed-token");
   return {
     ...(el.hasAttribute("hover-image") ? { hoverImage: true } : {}),
-    ...(el.hasAttribute("show-drop") && el.getAttribute("show-drop")?.trim().toLowerCase() !== "false"
+    ...(el.hasAttribute("show-drop") &&
+    el.getAttribute("show-drop")?.trim().toLowerCase() !== "false"
       ? { showDrop: true }
       : {}),
     ...(label ? { sponsoredLabel: label } : {}),
@@ -450,7 +451,8 @@ function decorateCards(host: HTMLElement | ShadowRoot, items: Item[], o: CardOpt
     const card = cards[i];
     if (!card) continue;
     if (it.sponsored && !card.querySelector("[data-bv-sponsored]")) {
-      const reason = typeof it.reason === "object" && it.reason?.code === "sponsored" ? it.reason.text : "";
+      const reason =
+        typeof it.reason === "object" && it.reason?.code === "sponsored" ? it.reason.text : "";
       const tag = document.createElement("span");
       tag.className = "bv-sponsored";
       tag.setAttribute("data-bv-sponsored", "");
@@ -488,7 +490,9 @@ export function renderItems(
   card?: HTMLTemplateElement,
   options: CardOptions = {},
 ) {
-  host.replaceChildren(card ? renderTemplate(card, items.map(cardFields)) : builtInCards(items, options.hoverImage));
+  host.replaceChildren(
+    card ? renderTemplate(card, items.map(cardFields)) : builtInCards(items, options.hoverImage),
+  );
   decorateCards(host, items, options);
   styleOnce(typeof ShadowRoot !== "undefined" && host instanceof ShadowRoot ? host : undefined);
 }
@@ -633,7 +637,8 @@ export abstract class RecommendWidget extends Widget {
         recId: this.meta.recId,
         itemId: item.id,
         slot: this.meta.slot,
-        strategy: this.meta.strategy === "mix" && item.strategy ? item.strategy : this.meta.strategy,
+        strategy:
+          this.meta.strategy === "mix" && item.strategy ? item.strategy : this.meta.strategy,
         variant: this.meta.variant,
         scope: "item",
       },

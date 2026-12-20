@@ -59,17 +59,23 @@ test("sponsored items are labelled, reported as their own list and clicked as sp
     expect.anything(),
   );
   el.querySelector<HTMLElement>("[data-bv-item='a'] a")?.click();
-  const plain = track.mock.calls.find((c) => c[0] === "recommendation_clicked" && c[1].itemId === "a");
+  const plain = track.mock.calls.find(
+    (c) => c[0] === "recommendation_clicked" && c[1].itemId === "a",
+  );
   expect(plain?.[1]).not.toHaveProperty("sponsored");
 });
 
 test("sponsored-label sets the text and an empty value never leaves the card unlabelled", async () => {
-  const el = mount(`<bv-recommended slot-id="home" sponsored-label="Ad"></bv-recommended>`, sdkWith(vi.fn()));
+  const el = mount(
+    `<bv-recommended slot-id="home" sponsored-label="Ad"></bv-recommended>`,
+    sdkWith(vi.fn()),
+  );
   await tick();
   expect(el.querySelector("[data-bv-sponsored]")?.textContent).toBe("Ad");
   const blank = mount(`<bv-rail slot-id="home" sponsored-label="  "></bv-rail>`, {
     ...sdkWith(vi.fn()),
-    recommend: async () => Object.assign([{ id: "P1", title: "Paid", sponsored: true }], { recId: "r" }),
+    recommend: async () =>
+      Object.assign([{ id: "P1", title: "Paid", sponsored: true }], { recId: "r" }),
   });
   await tick();
   expect(blank.querySelector("[data-bv-sponsored]")?.textContent).toBe("Sponsored");
@@ -91,7 +97,14 @@ test("a dismissible card has a Not interested button that removes it and reports
   expect(onDismiss).toHaveBeenCalledTimes(1);
   expect(track).toHaveBeenCalledWith(
     "recommendation_dismissed",
-    { recId: "r1", itemId: "a", slot: "home", strategy: "for_you", variant: undefined, scope: "item" },
+    {
+      recId: "r1",
+      itemId: "a",
+      slot: "home",
+      strategy: "for_you",
+      variant: undefined,
+      scope: "item",
+    },
     expect.anything(),
   );
   // the dismiss button is not a click on the item

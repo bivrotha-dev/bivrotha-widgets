@@ -18,7 +18,9 @@ export const levelOfItem = (i: Item): { level?: string } => {
 
 /** The level of an answer: `signalLevel`, else the level of its first item. */
 export const answerLevel = (recs: Recs | undefined): string | undefined =>
-  recs ? levelOf((recs as { signalLevel?: unknown }).signalLevel) ?? itemLevel(recs[0]) : undefined;
+  recs
+    ? (levelOf((recs as { signalLevel?: unknown }).signalLevel) ?? itemLevel(recs[0]))
+    : undefined;
 
 /**
  * The SDK as the recommendation widgets use it, with the `level` of the answer sent along: the
@@ -43,7 +45,12 @@ export function levelSdk(sdk: Sdk): Sdk {
             name === "recommendation_clicked" || name === "recommendation_converted"
               ? last?.find((i) => i.id === props?.itemId)
               : undefined;
-          const level = props && !("level" in props) ? (shown ? answerLevel(last) : itemLevel(item)) : undefined;
+          const level =
+            props && !("level" in props)
+              ? shown
+                ? answerLevel(last)
+                : itemLevel(item)
+              : undefined;
           return target.track?.(name, level ? { ...props, level } : props, opts);
         };
       const v = Reflect.get(target, key, target) as unknown;

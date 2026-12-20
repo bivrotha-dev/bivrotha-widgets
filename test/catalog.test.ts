@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type Item, type Recs, feedback } from "../src/base";
+import { feedback, type Item, type Recs } from "../src/base";
 
 const recs = (extra: Record<string, unknown>): Recs =>
   Object.assign([{ id: "a" } as Item], { recId: "r1" }, extra) as Recs;

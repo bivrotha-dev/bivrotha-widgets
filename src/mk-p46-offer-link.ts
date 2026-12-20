@@ -5,7 +5,8 @@ export interface OfferLinked {
 }
 
 const SAFE = /^(https?:\/\/|\/(?!\/))/i;
-const safe = (u: unknown): string | undefined => (typeof u === "string" && SAFE.test(u) ? u : undefined);
+const safe = (u: unknown): string | undefined =>
+  typeof u === "string" && SAFE.test(u) ? u : undefined;
 
 /**
  * Where a card links: the matched offer's url when the answer has one, else the item's own.

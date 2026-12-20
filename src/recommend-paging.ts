@@ -1,9 +1,9 @@
 import {
+  cardOptions,
   feedback,
   type Item,
   type RecommendOpts,
   type Recs,
-  cardOptions,
   renderItems,
   reportShown,
   type Sdk,
