@@ -458,12 +458,12 @@ export class BvPreferenceCentre extends Widget {
     const t = textsOf(lang, this.strings);
     const tp = prefs as Sdk["preferences"] & TopicPrefs;
     const withAspects = this.getAttribute("aspects") !== "off";
+    // the same sections the block shows, so the downloaded copy matches the screen
+    const include = withAspects ? ["interests", "aspects", "affinities"] : ["interests"];
     const [stored, doc, registry] = await Promise.all([
       prefs.get({ definitions: true }),
       sdk.profile
-        ? sdk
-            .profile({ include: withAspects ? ["interests", "aspects", "affinities"] : ["interests"] })
-            .catch(() => null)
+        ? sdk.profile({ include }).catch(() => null)
         : Promise.resolve(null),
       tp?.topics ? tp.topics().catch(() => null) : Promise.resolve(null),
     ]);
@@ -623,7 +623,7 @@ export class BvPreferenceCentre extends Widget {
     actions.append(
       " ",
       button(t("download"), async () => {
-        const data = { profile: await sdk.profile?.().catch(() => null), preferences: stored };
+        const data = { profile: await sdk.profile?.({ include }).catch(() => null), preferences: stored };
         const a = el("a") as HTMLAnchorElement;
         a.href = URL.createObjectURL(
           new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),

@@ -97,6 +97,20 @@ test("the widget asks for aspects and affinities and lists them under their doma
   expect(el.querySelector('[part="aspects"]')).not.toBeNull();
 });
 
+test("the downloaded copy asks for the same sections the block shows", async () => {
+  (URL as unknown as { createObjectURL: unknown }).createObjectURL = () => "blob:x";
+  (URL as unknown as { revokeObjectURL: unknown }).revokeObjectURL = () => {};
+  const { sdk, profile } = sdkWith();
+  const el = mount(sdk);
+  await tick();
+  await tick();
+  profile.mockClear();
+  const btn = [...el.querySelectorAll("button")].find((b) => b.textContent === "Download a copy");
+  (btn as HTMLButtonElement).click();
+  await tick();
+  expect(profile).toHaveBeenCalledWith({ include: ["interests", "aspects", "affinities"] });
+});
+
 test("aspects=off leaves the block out and does not ask for the sections", async () => {
   const { sdk, profile } = sdkWith();
   const el = mount(sdk, 'aspects="off"');
