@@ -1,5 +1,4 @@
 export { BvAspectForm } from "./aspect-form";
-export type { Item, RecommendOpts, Recs, Sdk } from "./base";
 // Every element in one bundle: <script type="module" src=".../dist/index.js"></script>
 
 export type { Item, RecommendOpts, Recs, Sdk } from "./base";
