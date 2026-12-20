@@ -92,7 +92,7 @@ export interface Item {
   slot?: string;
   variant?: string;
   searchId?: string;
-  reason?: { code?: string; text?: string } | string;
+  reason?: { code?: string; text?: string; level?: string } | string;
   /** True on an item placed by `sponsored` (RC-69): the widget labels it. */
   sponsored?: boolean;
   /** True on an item an exposure rule's exploration position added (RC-55). */
