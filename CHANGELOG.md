@@ -54,6 +54,10 @@ First npm release (the package is no longer private).
 
 - `private: true`: the package is published to npm.
 
+### Migration
+
+- If your code listens for clicks on the built-in link of a custom card template, mark the clickable ancestor with `data-bv-item`; the built-in markup needs no change.
+
 ## [0.4.0] - 2026-12-18
 
 ### Changed
