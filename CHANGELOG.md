@@ -2,7 +2,7 @@
 
 All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [semver](https://semver.org/) (see STABILITY.md).
 
-## [Unreleased]
+## [0.5.0] - 2026-12-22
 
 ### Added
 
@@ -24,13 +24,6 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
   with only `viewedItemIds` is sent when the page is hidden if more items came into view. Clicks
   carry `position` (0-based rank in the answer). The recommendation report gains `viewed` and
   `viewableCtr`.
-
-## [0.5.0] - 2026-12-19
-
-First npm release (the package is no longer private).
-
-### Added
-
 - `<template data-card>`: the card is the site's own markup, rendered once per item with `{field}`
   attributes and `[data-bv-field]` text (URL attributes scheme-checked, `on*` removed). Fields: `id`,
   `title`, `url`, `image`, `price`, `currency`, `brand`, `category`, `reason` (its text) and every catalog
@@ -46,6 +39,8 @@ First npm release (the package is no longer private).
   rail): a changed attribute fetches and renders again. `refresh()` does it on demand.
 - `dist/index.js`: every element in one bundle (12 KB gzip budget), and the package `exports`
   `.`, `./recommended`, `./rail`, `./hero` and `./preference-centre`.
+
+First npm release (the package is no longer private).
 
 ### Changed
 
