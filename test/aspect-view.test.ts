@@ -2,6 +2,8 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { kindOf, parse, rows, sourceText } from "../src/aspect-view";
 import "../src/preferences"; // registers <bv-preference-centre>, which the tests below mount
 
+const defined = <T>(v: T | null | undefined): T => v as T;
+
 const tick = () => new Promise((r) => setTimeout(r, 0));
 type El = HTMLElement & { sdk: unknown };
 
@@ -86,9 +88,11 @@ test("rows group by domain with a source tag; guesses and unknown ones have thei
     "demographics/Birth date/unknown",
     "footwear/Shoe size/guess",
   ]);
-  expect(sourceText(r[1]!)).toBe("Worked out from your other answers: Birth date");
-  expect(sourceText(r[3]!)).toBe("Our guess: Top size");
-  expect(rows(aspects, null, new Set(["apparel.top_size_alpha"]))[0]!.source).toBe("corrected");
+  expect(sourceText(defined(r[1]))).toBe("Worked out from your other answers: Birth date");
+  expect(sourceText(defined(r[3]))).toBe("Our guess: Top size");
+  expect(defined(rows(aspects, null, new Set(["apparel.top_size_alpha"]))[0]).source).toBe(
+    "corrected",
+  );
 });
 
 test("the correction field is typed from the aspect and parsed before it is sent", () => {
@@ -154,8 +158,8 @@ test("'Don't use this' writes null; undo on an unknown row removes the entry", a
   const dialog = el.querySelector("dialog") as HTMLDialogElement;
   const radios = dialog.querySelectorAll("input[type=radio]");
   (radios[1] as HTMLInputElement).checked = true;
-  radios[1]!.dispatchEvent(new Event("change"));
-  dialog.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  defined(radios[1]).dispatchEvent(new Event("change"));
+  defined(dialog.querySelector("form")).dispatchEvent(new Event("submit", { cancelable: true }));
   await tick();
   expect(set).toHaveBeenCalledWith({ aspects: { "apparel.top_size_alpha": null } });
   const undo = [...el.querySelectorAll("button")].find((b) => b.textContent === "Undo");
@@ -177,7 +181,7 @@ test("'Correct it' on an enum aspect writes the chosen member", async () => {
   const select = dialog.querySelector("select") as HTMLSelectElement;
   select.value = "l";
   select.dispatchEvent(new Event("change"));
-  dialog.querySelector("form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+  defined(dialog.querySelector("form")).dispatchEvent(new Event("submit", { cancelable: true }));
   await tick();
   // a value is stated under the aspect key itself (PF-71); only null and a refused key use the `aspects` map
   expect(set).toHaveBeenCalledWith({ "apparel.top_size_alpha": "l" });
