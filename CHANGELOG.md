@@ -4,6 +4,8 @@ All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangel
 
 ## [0.5.0] - 2026-12-22
 
+The deprecation-notice period and the release-candidate week were waived for this pre-1.0 release; see Migration.
+
 ### Added
 
 - `bv-recommended` reads `display-currency="EUR"` (sends `filters.displayCurrency`: each card's `displayPrice` is in that currency, indicative), `min-drop-percent="10"` and `within-days="60"` (the `price_dropped` filters). `show-drop` on `bv-recommended` or `bv-rail` puts a `-30%` badge (`bv-drop`, `data-bv-drop`) on a card whose item has a `dropPercent`; the built-in card shows `displayPrice` when the answer has one (RC-31, RC-32).
