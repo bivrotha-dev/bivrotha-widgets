@@ -13,10 +13,22 @@
   "module": "./dist/index.js",
   "types": "./dist/types/index.d.ts",
   "exports": {
-    ".": { "types": "./dist/types/index.d.ts", "default": "./dist/index.js" },
-    "./recommended": { "types": "./dist/types/recommended.d.ts", "default": "./dist/recommended-items.js" },
-    "./rail": { "types": "./dist/types/rail.d.ts", "default": "./dist/content-rail.js" },
-    "./hero": { "types": "./dist/types/hero.d.ts", "default": "./dist/personalised-hero.js" },
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./recommended": {
+      "types": "./dist/types/recommended.d.ts",
+      "default": "./dist/recommended-items.js"
+    },
+    "./rail": {
+      "types": "./dist/types/rail.d.ts",
+      "default": "./dist/content-rail.js"
+    },
+    "./hero": {
+      "types": "./dist/types/hero.d.ts",
+      "default": "./dist/personalised-hero.js"
+    },
     "./preference-centre": {
       "types": "./dist/types/preferences.d.ts",
       "default": "./dist/preference-centre.js"
@@ -27,23 +39,29 @@
     },
     "./package.json": "./package.json"
   },
-  "publishConfig": { "access": "public" },
-  "files": ["dist", "CHANGELOG.md"],
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "lint": "biome ci .",
     "test": "vitest run",
     "build": "node scripts/build.mjs && tsc -p tsconfig.build.json",
-    "size": "size-limit"
+    "size": "size-limit",
+    "prepare": "npm run build"
   },
   "devDependencies": {
-    "@biomejs/biome": "catalog:",
-    "@bivrotha/sdk": "workspace:*",
-    "@size-limit/preset-small-lib": "catalog:",
-    "esbuild": "catalog:",
-    "happy-dom": "catalog:",
-    "size-limit": "catalog:",
-    "typescript": "catalog:",
-    "vitest": "catalog:"
+    "@biomejs/biome": "2.6.9",
+    "@bivrotha/sdk": "^0.5.0",
+    "@size-limit/preset-small-lib": "14.3.0",
+    "esbuild": "0.28.2",
+    "happy-dom": "21.0.4",
+    "size-limit": "14.3.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
   }
 }
