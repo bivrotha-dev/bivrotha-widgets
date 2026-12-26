@@ -4,6 +4,8 @@ Drop-in custom elements for personalisation: a rule-driven hero, a recommendatio
 
 ## Install
 
+Not on npm yet: vendor a built file from [the mirror](https://github.com/bivrotha-dev/bivrotha-widgets). Once published:
+
 ```bash
 npm i @bivrotha/sdk @bivrotha/widgets
 ```
