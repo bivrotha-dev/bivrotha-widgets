@@ -76,15 +76,11 @@ test("without the full SDK it keeps the fallback content", async () => {
   expect(el.dataset.state).toBe("error");
 });
 
-test("built-in rights request: type and email, then the emailed code, via the portal", async () => {
-  const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
-    url.endsWith("/portal") && !init
-      ? new Response(JSON.stringify({ service: "bivrotha-rights", api: 1 }))
-      : url.endsWith("/portal")
-        ? new Response(JSON.stringify({ id: "case-1" }), { status: 202 })
-        : new Response(JSON.stringify({ ok: true })),
+test("links the portal's preference centre and files no requests itself", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(JSON.stringify({ service: "bivrotha-rights", api: 1 }))),
   );
-  vi.stubGlobal("fetch", fetchMock);
   const sdk = {
     features: async () => ({}),
     recommend: async () => [],
@@ -95,27 +91,11 @@ test("built-in rights request: type and email, then the emailed code, via the po
   expect(el.dataset.portal).toBe("ready");
   const hosted = el.querySelector('a[part="link"]') as HTMLAnchorElement;
   expect(hosted.href).toBe("https://portal.example/preferences");
-  const form = el.querySelector("form") as HTMLFormElement;
-  (form.querySelector("select") as HTMLSelectElement).value = "delete";
-  (form.querySelector("input[type=email]") as HTMLInputElement).value = "a@b.example";
-  form.dispatchEvent(new Event("submit", { cancelable: true }));
-  for (let n = 0; n < 4; n++) await tick();
-  expect(fetchMock.mock.calls[1]?.[0]).toBe("https://portal.example/api/v1/rights/portal");
-  expect(
-    JSON.parse(String((fetchMock.mock.calls[1]?.[1] as RequestInit | undefined)?.body)),
-  ).toEqual({
-    type: "delete",
-    email: "a@b.example",
-  });
-  (form.querySelector("input[name=token]") as HTMLInputElement).value = "123456";
-  form.dispatchEvent(new Event("submit", { cancelable: true }));
-  for (let n = 0; n < 4; n++) await tick();
-  expect(fetchMock.mock.calls[2]?.[0]).toBe("https://portal.example/api/v1/rights/verify");
-  expect(el.textContent).toContain("Verified");
+  expect(el.querySelector("form")).toBeNull();
   vi.unstubAllGlobals();
 });
 
-test("delete-url replaces the built-in form; portal=off hides it", async () => {
+test("delete-url links the site's own request page; portal=off hides the portal link", async () => {
   const sdk = {
     features: async () => ({}),
     recommend: async () => [],

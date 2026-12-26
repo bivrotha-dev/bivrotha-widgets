@@ -61,10 +61,9 @@ Every attribute, event and the consent, error and empty behaviour are in the [wi
 
 The visitor's own view: what they told the site (remove each value), what was inferred (with "not
 interested"), "clear everything", and "download a copy" (this site's profile and preferences as
-JSON). Below that, a built-in access / delete / opt-out request: type and email, then the code we
-email, posted to the hosted rights portal (`portal`, default `https://bivrotha.com`; the same flow
-as `https://bivrotha.com/rights`). `delete-url="/privacy/requests"` replaces the form with a link
-to your own page; `portal="off"` hides it. Needs the full SDK (`profile`, `preferences`).
+JSON). It links the portal's hosted preference centre (`portal`, default `https://bivrotha.com`;
+`portal="off"` hides the link). Access and deletion requests are filed on your own privacy page:
+`delete-url="/privacy/requests"` links it. Needs the full SDK (`profile`, `preferences`).
 
 Consent, language and sign-in (CS-50):
 

@@ -11,13 +11,11 @@ import { type WearersApi, wearerRows, wearersSection } from "./wearers";
  * The visitor's own view (PREF-4): what they told us (edit or remove each value), what we inferred
  * (interests, each with "not interested"), "clear what you told us", "forget what we inferred"
  * (inferred and network values), "download a copy" (this site's
- * profile and preferences as JSON), and a built-in access / deletion / opt-out request through the
- * hosted rights portal (`portal` attribute, else the deployment's `rightsPortal` from the SDK
- * remote config, else https://bivrotha.com), confirmed by an emailed
- * code and covering every site of the network, plus a link to the portal's hosted preference
- * centre (`<portal>/preferences`: what every network site knows, editable per site).
- * `delete-url` replaces that form with a link to the site's own request page; `portal="off"`
- * hides it. The portal link and form appear only once the host answers the rights probe
+ * profile and preferences as JSON), and a link to the portal's hosted preference centre
+ * (`<portal>/preferences`: what every network site knows, editable per site; `portal` attribute,
+ * else the deployment's `rightsPortal` from the SDK remote config, else https://bivrotha.com).
+ * Access and deletion requests are filed on the site's own privacy page, linked with `delete-url`.
+ * `portal="off"` hides the portal link; it appears only once the host answers the rights probe
  * (`data-portal="ready"`; `"unavailable"` when it does not). Themeable with CSS custom
  * properties (--bv-pc-gap, --bv-pc-border, --bv-pc-accent)
  * and `part` names (heading, list, item, button, link, messages, topic, channel, pause, wearers).
@@ -95,81 +93,6 @@ export function portalServes(portal: string, f: typeof fetch = fetch): Promise<b
   return p;
 }
 const RIGHTS = "bivrotha-rights";
-
-/**
- * Access / delete / opt-out request (step 1: type and email; step 2: the emailed code), posted to
- * the hosted rights portal's public API. Same flow as the portal page.
- */
-export function rightsForm(
-  portal: string,
-  el: (tag: string, text?: string, part?: string) => HTMLElement,
-): HTMLElement {
-  const base = portal.replace(/\/$/, "");
-  const post = (path: string, body: unknown) =>
-    fetch(`${base}/api/v1/rights/${path}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-  const form = el("form", undefined, "rights") as HTMLFormElement;
-  form.append(el("h4", "Your privacy rights"));
-  const field = (label: string, input: HTMLElement) => {
-    const l = el("label", `${label} `);
-    l.append(input);
-    return l;
-  };
-  const type = el("select") as HTMLSelectElement;
-  type.name = "type";
-  for (const [v, t] of [
-    ["access", "Access my data"],
-    ["delete", "Delete my data"],
-    ["opt_out", "Opt out of sharing"],
-  ] as const) {
-    const o = el("option", t) as HTMLOptionElement;
-    o.value = v;
-    type.append(o);
-  }
-  const email = el("input") as HTMLInputElement;
-  email.type = "email";
-  email.name = "email";
-  email.required = true;
-  const code = el("input") as HTMLInputElement;
-  code.name = "token";
-  code.required = true;
-  const status = el("p", undefined, "status");
-  status.setAttribute("role", "status");
-  const submit = el("button", "Send request", "button") as HTMLButtonElement;
-  submit.type = "submit";
-  const step1 = [field("Request", type), field("Email", email)];
-  form.append(...step1, submit, status);
-  let caseId: string | undefined;
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    submit.disabled = true;
-    try {
-      if (!caseId) {
-        const r = await post("portal", { type: type.value, email: email.value });
-        if (!r.ok) throw new Error(String(r.status));
-        caseId = ((await r.json()) as { id: string }).id;
-        for (const f of step1) f.remove();
-        form.insertBefore(field("Code from the email", code), submit);
-        submit.textContent = "Verify";
-        status.textContent = "Check your email for a verification code.";
-      } else {
-        const r = await post("verify", { id: caseId, token: code.value });
-        status.textContent = r.ok
-          ? "Verified. Your request is being processed."
-          : "That code is not valid.";
-        if (r.ok) submit.remove();
-      }
-    } catch {
-      status.textContent = "Could not send your request. Try again later.";
-    } finally {
-      submit.disabled = false;
-    }
-  });
-  return form;
-}
 
 /** The topic API of the full SDK's `preferences` (MK-89); older SDKs lack it and the section is skipped. */
 interface TopicPrefs {
@@ -715,7 +638,6 @@ export class BvPreferenceCentre extends Widget {
         const a = el("a", text, "link") as HTMLAnchorElement;
         a.href = `${portal.replace(/\/$/, "")}/preferences`;
         actions.append(" ", a);
-        root.append(rightsForm(portal, el));
       });
     }
     this.replaceChildren(root);

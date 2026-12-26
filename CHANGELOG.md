@@ -2,6 +2,12 @@
 
 All notable changes to this SDK. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [semver](https://semver.org/) (see STABILITY.md).
 
+## [Unreleased]
+
+### Removed
+
+- `<bv-preference-centre>` no longer has its own access / deletion / opt-out request form (and `rightsForm` is gone): file requests on your own privacy page, which your server sends to `POST /api/v1/rights/intake`, and link it with `delete-url`.
+
 ## [0.5.0] - 2026-12-22
 
 The deprecation-notice period and the release-candidate week were waived for this pre-1.0 release; see Migration.
